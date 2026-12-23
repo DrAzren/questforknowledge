@@ -544,6 +544,14 @@ button { font-family: var(--font); cursor: pointer; border: none; }
   .menu-buttons { margin-top: auto; }
   #bubble { bottom: 30%; }
 }
+/* Low windows, such as a small laptop: shrink the menu so every button fits. */
+@media (min-height: 521px) and (max-height: 700px) and (orientation: landscape) {
+  .logo .the { font-size: clamp(26px, 5.6vh, 40px); }
+  .logo .curious { font-size: clamp(54px, 12vh, 84px); -webkit-text-stroke-width: 9px; }
+  .logo .affan { font-size: clamp(60px, 13vh, 92px); -webkit-text-stroke-width: 9px; }
+  .menu-buttons { gap: 10px; margin-top: 10px; }
+  .menu-buttons .big-btn { min-height: 56px; }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   .logo .curious { font-size: 52px; -webkit-text-stroke-width: 8px; }
   .logo .affan { font-size: 58px; -webkit-text-stroke-width: 8px; }

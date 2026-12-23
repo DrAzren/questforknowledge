@@ -26,9 +26,10 @@ Every question is read aloud by a narrator when it appears, and the speaker
 button on the question panel (or the R key) repeats it. Praise and
 encouragement are spoken with the same words that appear on screen.
 
-Affan is a generated, rigged model (`public/assets/models/affan.glb`, about
-1.7 MB) with ten animation clips. A simple built-in body shows for the moment
-before it loads, and stays if the file cannot be fetched.
+Affan and everything around him are modelled in code, with rounded shapes and
+no hard facets. His ten recorded movements load from
+`public/assets/models/affan.glb` (about 0.7 MB, motion only); until they arrive,
+or if the file cannot be fetched, the same body moves with simple built-in poses.
 
 ## Run it
 
@@ -58,7 +59,12 @@ npm run build
 - **Three.js + TypeScript + Vite.** One engine runs every world.
 - `src/engine` — game loop and rules (`Game.ts`), character physics
   (`Physics.ts`), keyboard and touch input, audio, saved progress.
-- `src/character/Affan.ts` — Affan's model, animations and facial expressions.
+- `src/character/avatar.ts` — Affan's body, clothes, hair, glasses and face,
+  built with the blending helpers in `sdf.ts`; `Affan.ts` moves him and changes
+  his expression.
+- `src/env/shapes.ts` — the soft building blocks every prop is made from
+  (rounded boxes, turned cylinders, leaves, stones, crystals, peaks) and the sky
+  light. Use these rather than raw three.js boxes and cones.
 - `src/env/builders.ts` — reusable scenery and props (trees, water, crocodiles,
   stones, coins, chest and so on).
 - `src/edu/questions.ts` — question generators with age 4–6 limits.
@@ -91,18 +97,17 @@ npm run test:e2e
 The end-to-end run plays all fifteen stages of the five worlds through
 the real input layer in a headless browser (wrong answers, falls, checkpoints, rewards, the quiz,
 saving, unlocking) and then checks touch controls, audio playback and render
-cost on a phone-sized screen. Screenshots land in `tests/e2e/output`.
+cost on a phone-sized screen (under 250 draw calls and 300,000 triangles). The
+view test also checks that nothing hides Affan and that every part is painted
+and shaded. Screenshots land in `tests/e2e/output`.
 
 ## Affan's model
 
-The model and each animation clip were generated with Higgsfield (Meshy) from
-the approved turnaround. Each clip arrives on its own slightly different
-skeleton, so `tools/build-affan.mjs` retargets every clip onto the base
-skeleton, removes root motion, shrinks the textures and compresses the mesh:
-
-```bash
-node tools/build-affan.mjs <folder with base.glb and one .glb per clip>
-```
+`buildAvatar()` shapes him from the reference pictures when the game starts
+(about half a second on a desktop, some 50,000 triangles). His movements were
+generated with Higgsfield (Meshy) for an earlier model and are kept on the same
+skeleton: `tools/build-affan.mjs` retargets the source clips onto it, and
+`tools/strip-motion.mjs` keeps only the skeleton and the clips.
 
 The 11 MB source files are not kept in the repository; they remain in the
 Higgsfield account that generated them.

@@ -335,6 +335,32 @@ export function makeWaterfall(width: number, height: number): Updatable {
 
 const LEAF = [0x2f9e44, 0x37b24d, 0x40c057, 0x2b8a3e, 0x51cf66];
 
+/** Drop the faces of overlapping leaf clumps that lie wholly inside a neighbour: nobody can ever see them. */
+function hollow(clumps: { mesh: THREE.Mesh; r: number }[]): void {
+  const v = new THREE.Vector3();
+  for (const one of clumps) {
+    const { geometry, position, scale } = one.mesh;
+    const at = geometry.attributes.position;
+    if (!geometry.index) continue;
+    const others = clumps.filter((c) => c !== one);
+    // Which neighbour, if any, swallows each vertex. Clumps are uneven by up to 13%, hence the margin.
+    const inside = Array.from({ length: at.count }, (_, i) => {
+      v.fromBufferAttribute(at, i).multiply(scale).add(position);
+      return others.filter((c) => {
+        const q = c.mesh;
+        return Math.hypot((v.x - q.position.x) / q.scale.x, (v.y - q.position.y) / q.scale.y, (v.z - q.position.z) / q.scale.z) < c.r * 0.85;
+      });
+    });
+    const idx = geometry.index.array;
+    const kept: number[] = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]];
+      if (!inside[a].some((o) => inside[b].includes(o) && inside[c].includes(o))) kept.push(a, b, c);
+    }
+    geometry.setIndex(kept);
+  }
+}
+
 export function makeTree(rand: () => number, scale = 1): THREE.Group {
   const g = new THREE.Group();
   const h = (3.2 + rand() * 1.8) * scale;
@@ -351,6 +377,7 @@ export function makeTree(rand: () => number, scale = 1): THREE.Group {
     g.add(root);
   }
   const blobs = 5 + Math.floor(rand() * 3);
+  const clumps: { mesh: THREE.Mesh; r: number }[] = [];
   for (let i = 0; i < blobs; i++) {
     const r = (1.1 + rand() * 0.8) * scale;
     const leaf = new THREE.Mesh(leafy(r), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9));
@@ -359,7 +386,9 @@ export function makeTree(rand: () => number, scale = 1): THREE.Group {
     leaf.position.set(Math.cos(a) * d, h + (rand() - 0.2) * 1.2 * scale, Math.sin(a) * d);
     leaf.scale.y = 0.8;
     g.add(leaf);
+    clumps.push({ mesh: leaf, r });
   }
+  hollow(clumps);
   return shadow(g);
 }
 
@@ -408,12 +437,15 @@ export function makePalm(rand: () => number, scale = 1): THREE.Group {
 export function makeBush(rand: () => number, scale = 1): THREE.Group {
   const g = new THREE.Group();
   const n = 3 + Math.floor(rand() * 3);
+  const clumps: { mesh: THREE.Mesh; r: number }[] = [];
   for (let i = 0; i < n; i++) {
     const r = (0.45 + rand() * 0.35) * scale;
     const b = new THREE.Mesh(leafy(r), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9));
     b.position.set((rand() - 0.5) * 0.9 * scale, r * 0.7, (rand() - 0.5) * 0.9 * scale);
     g.add(b);
+    clumps.push({ mesh: b, r });
   }
+  hollow(clumps);
   return shadow(g);
 }
 

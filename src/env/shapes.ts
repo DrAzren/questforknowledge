@@ -147,13 +147,13 @@ let turn = 0;
 /** A plump cushion of leaves. */
 export function leafy(r: number): THREE.BufferGeometry {
   turn = (turn + 1) % 5;
-  return shaped('leaf', turn, r < 0.12 ? 1 : r < 1.25 ? 2 : 3, (x, y, z, v) => 1 + 0.07 * Math.sin(x * 4.6 + v) * Math.sin(y * 4.2 + v * 1.7) + 0.06 * Math.sin(z * 5.1 - v) * Math.cos(x * 3.7 + v)).scale(r, r, r);
+  return shaped('leaf', turn, r < 0.12 ? 2 : r < 0.6 ? 3 : 4, (x, y, z, v) => 1 + 0.07 * Math.sin(x * 4.6 + v) * Math.sin(y * 4.2 + v * 1.7) + 0.06 * Math.sin(z * 5.1 - v) * Math.cos(x * 3.7 + v)).scale(r, r, r);
 }
 
 /** A stone worn smooth by water or wind. */
 export function pebble(r: number): THREE.BufferGeometry {
   turn = (turn + 1) % 5;
-  return shaped('stone', turn, r < 0.25 ? 1 : r < 0.5 ? 2 : 3, (x, y, z, v) => 0.98 + 0.1 * Math.sin(x * 2.1 + v) * Math.cos(z * 2.3 - v) + 0.08 * Math.sin(y * 2.9 + v * 1.3) + 0.03 * Math.sin((x + z) * 5.3 + v)).scale(r, r, r);
+  return shaped('stone', turn, r < 0.25 ? 2 : r < 0.6 ? 3 : r < 1.6 ? 4 : 6, (x, y, z, v) => 0.98 + 0.1 * Math.sin(x * 2.1 + v) * Math.cos(z * 2.3 - v) + 0.08 * Math.sin(y * 2.9 + v * 1.3) + 0.03 * Math.sin((x + z) * 5.3 + v)).scale(r, r, r);
 }
 
 /** A polished gem: an octahedron with every edge rounded over. */
