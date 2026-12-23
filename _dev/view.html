@@ -1,0 +1,9 @@
+<!doctype html><body style="margin:0"><canvas></canvas><script type="module">
+import * as THREE from 'three'; import { buildAvatar } from '/src/character/avatar.ts'; import { skyLight } from '/src/env/shapes.ts';
+const r = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color(0xcccccc); s.add(new THREE.HemisphereLight(0xffffff, 0x998877, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(2, 4, 4); s.add(d);
+const a = buildAvatar(); s.add(a.root); window.a = a; a.root.updateMatrixWorld(true);
+window.boneY = ['Spine', 'neck', 'Head'].map((n) => n + '=' + a.bones.get(n).getWorldPosition(new THREE.Vector3()).toArray().map((v) => v.toFixed(3))).join(' ');
+window.shot = (w, h, x, y, z, tx, ty, tz) => { r.setSize(w, h); const c = new THREE.PerspectiveCamera(22, w / h, .01, 50); c.position.set(x, y, z); c.lookAt(tx, ty, tz); r.render(s, c); };
+window.info = window.boneY; window.ready = true;
+</script></body>
