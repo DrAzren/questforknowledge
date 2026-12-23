@@ -156,6 +156,9 @@ function handField(): Field {
 
 // ---- Head -----------------------------------------------------------------------
 
+/** How far the finished head sits below the height it is modelled at. */
+const HEAD_TUCK = 0.052;
+
 const EYE: V3 = [0.0575, 1.066, 0.113];
 const EYE_R = 0.0385;
 
@@ -679,6 +682,9 @@ export function buildAvatar(): Avatar {
   // ---- Head: one rigid group, modelled in rest-pose coordinates, carried by the head bone.
   const head = new THREE.Group();
   const bone = bones.get('Head')!;
+  // Set down into the collar: a small child has hardly any neck to see.
+  head.position.y = -HEAD_TUCK;
+  head.updateMatrix();
   head.applyMatrix4(new THREE.Matrix4().copy(bone.matrixWorld).invert());
   bone.add(head);
   const put = (geo: THREE.BufferGeometry, material: THREE.Material, parent: THREE.Object3D = head, cast = false): THREE.Mesh => {
