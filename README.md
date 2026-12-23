@@ -119,7 +119,8 @@ python3 tools/split_narration.py take.mp3 public/assets/audio/voice name1 name2
 Music and sound effects were generated for this project with Higgsfield
 (ElevenLabs Music and Mirelo SFX); Affan's voice lines with ElevenLabs,
 using the project owner's own "Affan Clone" voice, and the narrator's
-questions and feedback with the library voice "Zain – Gentle Kids Story
-Narrator", and the Snow Guardian with the library voice "Shahrul – Resonant
-Documentary Narrator". The button click is
+questions and feedback with the library voice "Syalala" (a Malaysian speaker),
+and the Snow Guardian with "Encik Syafix". Both were chosen by scoring takes
+with a spoken-language model (Malay against Indonesian): an earlier narrator
+sounded Indonesian on about a third of the lines. The button click is
 synthesised in the browser. Any missing sound falls back to a synthesised one.
