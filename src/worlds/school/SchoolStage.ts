@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, sphere } from '../../env/shapes';
 import { boxCollider, discCollider, type Collider } from '../../engine/Physics';
 import { makeBush, makeFlowers, makeTree, mat, shadow, type Updatable, bakeColours } from '../../env/builders';
 import {
@@ -66,13 +67,13 @@ export abstract class SchoolStage extends ObstacleStage {
       const inner = doorHalf;
       const outer = this.half + 5;
       const w = outer - inner;
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(w, height, 0.7), mat(WALL, 0.9));
+      const wing = new THREE.Mesh(box(w, height, 0.7), mat(WALL, 0.9));
       wing.position.set(s * (inner + w / 2), height / 2, z);
       wall.add(wing);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 0.76), mat(WALL_TRIM, 0.8));
+      const trim = new THREE.Mesh(box(w, 0.3, 0.76), mat(WALL_TRIM, 0.8));
       trim.position.set(s * (inner + w / 2), height + 0.15, z);
       wall.add(trim);
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, 0.76), mat(0x4dabf7, 0.8));
+      const skirt = new THREE.Mesh(box(w, 0.4, 0.76), mat(0x4dabf7, 0.8));
       skirt.position.set(s * (inner + w / 2), 0.2, z);
       wall.add(skirt);
       this.collide(boxCollider(s * (inner + w / 2), z, w / 2, 0.38, height + 0.3, 0));
@@ -80,7 +81,7 @@ export abstract class SchoolStage extends ObstacleStage {
       poster.position.set(s * (inner + 2.4), 1.75, z + 0.36);
       extras.add(poster);
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorHalf * 2 + 0.2, 0.5, 0.8), mat(WALL_TRIM, 0.8));
+    const lintel = new THREE.Mesh(box(doorHalf * 2 + 0.2, 0.5, 0.8), mat(WALL_TRIM, 0.8));
     lintel.position.set(0, height + 0.05, z);
     wall.add(lintel);
     shadow(wall);
@@ -99,6 +100,7 @@ export abstract class SchoolStage extends ObstacleStage {
       p.position.x = (i / (n - 1) - 0.5) * (doorHalf * 2 - 0.6);
       pencils.add(p);
     }
+    bakeColours(pencils);
     pencils.position.set(0, 0, z);
     shadow(pencils);
     this.group.add(pencils);
@@ -122,7 +124,7 @@ export abstract class SchoolStage extends ObstacleStage {
     };
     this.updatables.push(post);
     for (const side of [0, Math.PI]) {
-      const bead = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), mat(side ? 0x69db7c : 0xda77f2, 0.5));
+      const bead = new THREE.Mesh(sphere(0.62, 16, 12), mat(side ? 0x69db7c : 0xda77f2, 0.5));
       bead.castShadow = true;
       const c = discCollider(0, 0, 0.6, 1.36, 0.1, 'spinner');
       this.pusher(bead, c, 0.62, (time) => {
@@ -167,10 +169,10 @@ export abstract class SchoolStage extends ObstacleStage {
         continue;
       }
       // Indoors: a long wall with shelves, boards and posters in front of it.
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.2, len), mat(style === 'library' ? 0xe5dbff : WALL, 0.9));
+      const wall = new THREE.Mesh(box(0.6, 5.2, len), mat(style === 'library' ? 0xe5dbff : WALL, 0.9));
       wall.position.set(side * (inner + 3.4), 2.6, (minZ + maxZ) / 2);
       this.decor.add(wall);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, len), mat(style === 'library' ? 0x7048e8 : 0x4dabf7, 0.8));
+      const stripe = new THREE.Mesh(box(0.66, 0.5, len), mat(style === 'library' ? 0x7048e8 : 0x4dabf7, 0.8));
       stripe.position.set(side * (inner + 3.4), 0.25, (minZ + maxZ) / 2);
       this.decor.add(stripe);
       let k = 0;

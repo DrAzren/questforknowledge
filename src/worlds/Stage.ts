@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box } from '../env/shapes';
 import type { Affan, Emote } from '../character/Affan';
 import type { AudioManager } from '../engine/Audio';
 import { boxCollider, discCollider, type CharacterBody, type Collider, type PhysicsWorld } from '../engine/Physics';
@@ -235,10 +236,10 @@ export abstract class StageBase {
     const d = maxZ - minZ;
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
-    const earth = new THREE.Mesh(new THREE.BoxGeometry(w, depth, d), mat(sideColor, 0.95));
+    const earth = new THREE.Mesh(box(w, depth, d), mat(sideColor, 0.95));
     earth.position.set(cx, top - depth / 2 - 0.12, cz);
     earth.receiveShadow = true;
-    const grass = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.24, d + 0.16), mat(topColor, 0.95));
+    const grass = new THREE.Mesh(box(w + 0.16, 0.24, d + 0.16), mat(topColor, 0.95));
     grass.position.set(cx, top - 0.12, cz);
     grass.receiveShadow = true;
     this.group.add(earth, grass);
@@ -261,7 +262,7 @@ export abstract class StageBase {
 
   /** A solid box prop (log, crate) with matching collider. Mesh is centred on the box. */
   protected block(x: number, z: number, hx: number, hz: number, top: number, bottom: number, color: number): Collider {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, top - bottom, hz * 2), mat(color, 0.9));
+    const m = new THREE.Mesh(box(hx * 2, top - bottom, hz * 2), mat(color, 0.9));
     m.position.set(x, (top + bottom) / 2, z);
     shadow(m);
     this.group.add(m);

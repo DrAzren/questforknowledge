@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cylinder } from '../../env/shapes';
 import { missingLetterQuestion, type SequenceQuestion } from '../../edu/questions';
 import { boxCollider, type Collider } from '../../engine/Physics';
 import {
@@ -115,7 +116,7 @@ export class MissingAlphabetStage extends JungleStage {
 
   private log(z: number, halfWidth: number): void {
     // A fallen log lying across the path: low enough to hop, too high to walk over.
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, halfWidth * 2, 12), mat(0x8a5a33, 0.9));
+    const m = new THREE.Mesh(cylinder(0.34, 0.34, halfWidth * 2, 12), mat(0x8a5a33, 0.9));
     m.rotation.z = Math.PI / 2;
     m.position.set(0, 0.26, z);
     shadow(m);
@@ -137,9 +138,9 @@ export class MissingAlphabetStage extends JungleStage {
     const options: LetterOption[] = q.options.map((letter, i) => {
       const top = tops[i];
       const stump = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, top, 16), mat(0x8a5a33, 0.9));
+      const trunk = new THREE.Mesh(cylinder(0.95, 1.08, top, 16), mat(0x8a5a33, 0.9));
       trunk.position.y = -top / 2;
-      const cut = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.05, 16), mat(0xe2c08d, 0.9));
+      const cut = new THREE.Mesh(cylinder(0.9, 0.9, 0.05, 16), mat(0xe2c08d, 0.9));
       cut.position.y = 0.01;
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 20), mat(0xb98d57, 0.9));
       ring.rotation.x = -Math.PI / 2;
@@ -161,7 +162,7 @@ export class MissingAlphabetStage extends JungleStage {
     const gapMaxZ = segMinZ;
     const planks = q.sequence.map((letter, i) => {
       const m = new THREE.MeshStandardMaterial({ color: 0xc8935a, roughness: 0.85, transparent: true, opacity: 0.28 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, PLANK_D - 0.1), m);
+      const mesh = new THREE.Mesh(box(2.8, 0.22, PLANK_D - 0.1), m);
       const z = gapMaxZ - PLANK_D / 2 - i * PLANK_D;
       mesh.position.set(0, -0.11, z);
       mesh.receiveShadow = true;
@@ -174,7 +175,7 @@ export class MissingAlphabetStage extends JungleStage {
     // Rope posts so the bridge reads clearly from the follow camera.
     for (const z of [gapMaxZ + 0.3, gapMaxZ - 6.3]) {
       for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.2, 8), mat(0x7a5230));
+        const post = new THREE.Mesh(cylinder(0.11, 0.13, 1.2, 8), mat(0x7a5230));
         post.position.set(s * 1.6, 0.6, z);
         this.decor.add(post);
       }

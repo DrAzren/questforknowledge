@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cylinder } from '../../env/shapes';
 import { numberChoices, randInt, shuffle } from '../../edu/questions';
 import { discCollider, type Collider } from '../../engine/Physics';
 import { makeChest, makeSign, mat, rng, shadow, type Updatable, mergeInto } from '../../env/builders';
@@ -93,11 +94,11 @@ export class DesertCountingStage extends DesertStage {
       this.placed.cacti++;
     }
     for (const s of [-1, 1]) {
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.3, 5), mat(0xb98d57, 0.95));
+      const bed = new THREE.Mesh(box(3.6, 0.3, 5), mat(0xb98d57, 0.95));
       bed.position.set(s * 4.45, 0.15, -37.2);
       bed.receiveShadow = true;
       this.decor.add(bed);
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, 4.6), mat(0xf2d590, 1));
+      const soil = new THREE.Mesh(box(3.2, 0.06, 4.6), mat(0xf2d590, 1));
       soil.position.set(s * 4.45, 0.31, -37.2);
       this.decor.add(soil);
       this.collide({ kind: 'box', x: s * 4.45, z: -37.2, hx: 1.8, hz: 2.5, r: 0, top: 1.4, bottom: 0, enabled: true, dx: 0, dy: 0, dz: 0 });
@@ -122,7 +123,7 @@ export class DesertCountingStage extends DesertStage {
     this.station(2, `Kira bintang ⭐. Ada berapa?`, 'q_kira_bintang', stars, -59, gateZ3, -53, g);
 
     // --- Treasure ---
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.24, 20), mat(SANDSTONE, 0.95));
+    const dais = new THREE.Mesh(cylinder(2.2, 2.5, 0.24, 20), mat(SANDSTONE, 0.95));
     dais.position.set(0, 0.12, this.chestPos.z);
     dais.receiveShadow = true;
     this.group.add(dais);
@@ -160,7 +161,7 @@ export class DesertCountingStage extends DesertStage {
 
   /** A low sandstone fence segment with a collider. */
   private fence(x: number, z: number, hx: number, hz: number): void {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 0.7, hz * 2), mat(SANDSTONE_DARK, 0.95));
+    const rail = new THREE.Mesh(box(hx * 2, 0.7, hz * 2), mat(SANDSTONE_DARK, 0.95));
     rail.position.set(x, 0.35, z);
     shadow(rail);
     this.decor.add(rail);

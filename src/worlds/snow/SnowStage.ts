@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cylinder, sphere } from '../../env/shapes';
 import { boxCollider, discCollider, type Collider } from '../../engine/Physics';
 import { makeWater, mat } from '../../env/builders';
 import {
@@ -97,7 +98,7 @@ export abstract class SnowStage extends ObstacleStage {
   private sliders: { mesh: THREE.Object3D; collider: Collider; lastX: number }[] = [];
   private snowfall = makeSnowfall();
   /** Materials of every ice crystal in the stage, so the finale can make them all glow. */
-  protected crystalMats = ICE_TINTS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, emissive: c, emissiveIntensity: 0.45, flatShading: true }));
+  protected crystalMats = ICE_TINTS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, emissive: c, emissiveIntensity: 0.45 }));
   /** Penguins standing about, so they can all cheer at once. */
   protected penguins: ReturnType<typeof makePenguin>[] = [];
   rounds: SnowRound[] = [];
@@ -125,7 +126,7 @@ export abstract class SnowStage extends ObstacleStage {
     // Loose ice drifting at the edges, well away from where anyone could try to stand on it.
     for (const side of [-1, 1]) {
       for (let i = 0; i < Math.max(1, Math.round(len / 4)); i++) {
-        const chunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5 + rand() * 0.7, 0.5 + rand() * 0.6, 0.3, 7), mat(SNOW, 0.9));
+        const chunk = new THREE.Mesh(cylinder(0.5 + rand() * 0.7, 0.5 + rand() * 0.6, 0.3, 7), mat(SNOW, 0.9));
         chunk.position.set(side * (9 + rand() * 12), WATER_Y + 0.08, minZ + 0.8 + rand() * (len - 1.6));
         this.decor.add(chunk);
       }
@@ -349,7 +350,7 @@ export abstract class SnowStage extends ObstacleStage {
           man.rotation.y = -side * (0.5 + rand() * 0.5);
           this.decor.add(man);
         } else {
-          const drift = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), mat(rand() < 0.5 ? SNOW : SNOW_SHADE, 0.95));
+          const drift = new THREE.Mesh(sphere(1, 10, 6), mat(rand() < 0.5 ? SNOW : SNOW_SHADE, 0.95));
           drift.scale.set(1.4 + rand() * 1.6, 0.35 + rand() * 0.4, 1.2 + rand() * 1.2);
           drift.position.set(x, y, z);
           this.decor.add(drift);

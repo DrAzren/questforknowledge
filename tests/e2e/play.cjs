@@ -18,7 +18,7 @@ const shot = async (page, file) => { await page.evaluate(() => window.bot.render
   // ---------- Menu ----------
   const modelOk = await page.waitForFunction(() => window.__game.affan.usingModel, null, { timeout: 30000 }).then(() => true, () => false);
   check('generated Affan model loads and replaces the built-in body', modelOk);
-  const clips = await page.evaluate(() => [...window.__game.affan.model.actions.keys()].sort());
+  const clips = await page.evaluate(() => [...window.__game.affan.motion.actions.keys()].sort());
   check('model carries all ten animation clips', ['celebrate', 'fall', 'idle', 'jump', 'run', 'surprised', 'think', 'victory', 'walk', 'wave'].every((c) => clips.includes(c)), clips.join(','));
   let s = await state(page);
   check('menu shown on boot', s.mode === 'menu' && s.screen === 'menu');

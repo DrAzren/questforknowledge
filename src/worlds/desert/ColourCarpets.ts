@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box } from '../../env/shapes';
 import { shuffle } from '../../edu/questions';
 import { boxCollider, type Collider } from '../../engine/Physics';
 import { makeGoalArch, makeSign, mat, rng, type Updatable, shadow } from '../../env/builders';
@@ -90,7 +91,7 @@ export class ColourCarpetsStage extends DesertStage {
     this.boulder(-23, -5.2, 5.2, 7, 0.6);
     this.block(0, -51, 4.2, 0.4, 0.5, 0, SANDSTONE);
     for (const x of [-5.4, 5.4]) {
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 0.8), mat(SANDSTONE, 0.95));
+      const cap = new THREE.Mesh(box(2, 1.6, 0.8), mat(SANDSTONE, 0.95));
       cap.position.set(x, 0.8, -51);
       cap.castShadow = true;
       this.decor.add(cap);

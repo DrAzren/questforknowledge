@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cylinder } from '../../env/shapes';
 import { spokenSubtractionQuestion, type ChoiceQuestion } from '../../edu/questions';
 import { discCollider, type Collider } from '../../engine/Physics';
 import { makeGoalArch, makeSign, mat, rng, shadow } from '../../env/builders';
@@ -76,7 +77,7 @@ export class CrystalCaveStage extends VolcanoStage {
         this.group.add(mesh);
         // The column of steam that carries the right vent upward.
         const steam = new THREE.Mesh(
-          new THREE.CylinderGeometry(LIFT_R * 0.7, LIFT_R * 0.95, 1, 12, 1, true),
+          cylinder(LIFT_R * 0.7, LIFT_R * 0.95, 1, 12, 1, true),
           new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
         );
         steam.position.set(LIFT_X[i], base, z);
@@ -90,7 +91,7 @@ export class CrystalCaveStage extends VolcanoStage {
       // the vents (where the camera sees them under the question panel), the last b crossed out.
       const [a] = q.parts;
       const rowZ = cliffZ + 4.9;
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(a * CRYSTAL_GAP + 0.7, 0.08, 1.3), mat(0x3d3340, 0.95));
+      const slab = new THREE.Mesh(box(a * CRYSTAL_GAP + 0.7, 0.08, 1.3), mat(0x3d3340, 0.95));
       slab.position.set(0, base + 0.04, rowZ);
       slab.receiveShadow = true;
       this.group.add(slab);
@@ -112,7 +113,7 @@ export class CrystalCaveStage extends VolcanoStage {
     const boulder = makeBoulder(0.8);
     boulder.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: ROCK_DARK, roughness: 1, flatShading: true });
+      if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: ROCK_DARK, roughness: 1 });
     });
     this.pusher(boulder, discCollider(0, -40.5, 0.74, STEP * 2 + 1.48, STEP * 2, 'boulder'), 0.8,
       (t) => [Math.sin((t / 7) * Math.PI * 2) * 5.2, STEP * 2 + 1.48, -40.5], -0.68);

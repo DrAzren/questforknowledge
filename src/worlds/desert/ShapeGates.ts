@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cylinder } from '../../env/shapes';
 import { shuffle } from '../../edu/questions';
 import { discCollider, type Collider } from '../../engine/Physics';
 import { makeGoalArch, makeSign, mat, rng, shadow } from '../../env/builders';
@@ -79,7 +80,7 @@ export class ShapeGatesStage extends DesertStage {
       const tints = shuffle(g, COLORS);
       const plates: Plate[] = shapes.map((shape, i) => {
         const mesh = makePressurePlate(shape, tints[i], PLATE_R);
-        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(PLATE_R * 1.02, PLATE_R * 1.12, PLATE_H, 28), mat(SANDSTONE_DARK, 0.95));
+        const plinth = new THREE.Mesh(cylinder(PLATE_R * 1.02, PLATE_R * 1.12, PLATE_H, 28), mat(SANDSTONE_DARK, 0.95));
         plinth.position.y = -PLATE_H / 2;
         plinth.castShadow = true;
         plinth.receiveShadow = true;

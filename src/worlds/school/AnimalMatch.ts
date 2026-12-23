@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, sphere } from '../../env/shapes';
 import { shuffle } from '../../edu/questions';
 import { boxCollider, discCollider, type Collider } from '../../engine/Physics';
 import { makeButterflies, makeGoalArch, makeSign, makeStone, makeWater, mat, rng, shadow } from '../../env/builders';
@@ -143,10 +144,10 @@ export class AnimalMatchStage extends SchoolStage {
     for (const s of [-1, 1]) {
       const inner = doorHalf;
       const w = this.half + 5 - inner;
-      const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, 1.9, 1.1), mat(0x2f9e44, 0.95));
+      const hedge = new THREE.Mesh(box(w, 1.9, 1.1), mat(0x2f9e44, 0.95));
       hedge.position.set(s * (inner + w / 2), 0.95, z);
       hedges.add(hedge);
-      const topiary = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 10), mat(0x37b24d, 0.95));
+      const topiary = new THREE.Mesh(sphere(0.75, 12, 10), mat(0x37b24d, 0.95));
       topiary.position.set(s * (inner + 0.5), 2.3, z);
       hedges.add(topiary);
       this.collide(boxCollider(s * (inner + w / 2), z, w / 2, 0.55, 3.4, 0));

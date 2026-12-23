@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cylinder } from '../../env/shapes';
 import { boxCollider, discCollider, type Collider } from '../../engine/Physics';
 import { makePalm, makeRock, mat, shadow } from '../../env/builders';
 import {
@@ -51,11 +52,11 @@ export abstract class DesertStage extends ObstacleStage {
     path: (time: number) => [number, number, number],
   ): Collider {
     const g = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(size, 0.4, size), mat(SANDSTONE, 0.95));
+    const slab = new THREE.Mesh(box(size, 0.4, size), mat(SANDSTONE, 0.95));
     slab.position.y = -0.2;
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(size * 0.8, 0.02, size * 0.8), mat(0xf4dfa8, 0.95));
+    const trim = new THREE.Mesh(box(size * 0.8, 0.02, size * 0.8), mat(0xf4dfa8, 0.95));
     trim.position.y = 0.012;
-    const under = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.28, size * 0.12, 0.7, 8), mat(SANDSTONE_DARK, 0.95));
+    const under = new THREE.Mesh(cylinder(size * 0.28, size * 0.12, 0.7, 8), mat(SANDSTONE_DARK, 0.95));
     under.position.y = -0.74;
     g.add(slab, trim, under);
     shadow(g);
@@ -91,26 +92,26 @@ export abstract class DesertStage extends ObstacleStage {
       const inner = doorHalf;
       const outer = this.half + 5;
       const w = outer - inner;
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(w, height, 0.9), stone);
+      const wing = new THREE.Mesh(box(w, height, 0.9), stone);
       wing.position.set(s * (inner + w / 2), height / 2, z);
       wall.add(wing);
       this.collide(boxCollider(s * (inner + w / 2), z, w / 2, 0.45, height, 0));
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.7, height + 0.6, 1.2), dark);
+      const pillar = new THREE.Mesh(box(0.7, height + 0.6, 1.2), dark);
       pillar.position.set(s * (doorHalf + 0.2), (height + 0.6) / 2, z);
       wall.add(pillar);
       for (let i = 0; i < 4; i++) {
-        const crenel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.9), dark);
+        const crenel = new THREE.Mesh(box(0.7, 0.45, 0.9), dark);
         crenel.position.set(s * (inner + 1 + i * 1.5), height + 0.22, z);
         wall.add(crenel);
       }
     }
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorHalf * 2 + 1.4, 0.7, 1.2), dark);
+    const lintel = new THREE.Mesh(box(doorHalf * 2 + 1.4, 0.7, 1.2), dark);
     lintel.position.set(0, height + 0.5, z);
     wall.add(lintel);
     shadow(wall);
     this.veil(wall, true);
     this.collide(boxCollider(0, z, doorHalf, 0.45, height + 0.85, height + 0.15));
-    const door = new THREE.Mesh(new THREE.BoxGeometry(doorHalf * 2 - 0.1, height + 0.1, 0.5), mat(0x9a6b3c, 0.9));
+    const door = new THREE.Mesh(box(doorHalf * 2 - 0.1, height + 0.1, 0.5), mat(0x9a6b3c, 0.9));
     door.position.set(0, height / 2, z);
     shadow(door);
     this.group.add(door);

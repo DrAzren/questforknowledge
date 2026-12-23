@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cylinder, leafy } from '../../env/shapes';
 import { countQuestion, randInt, shuffle } from '../../edu/questions';
 import { boxCollider, discCollider } from '../../engine/Physics';
 import {
@@ -74,9 +75,9 @@ export class JungleTreasureStage extends JungleStage {
     for (const [x, z, h] of SPOTS) {
       if (h <= 0) continue;
       const rock = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, h, 9), mat(0x8d9296, 0.95, { flatShading: true }));
+      const body = new THREE.Mesh(cylinder(1.25, 1.45, h, 9), mat(0x8d9296, 0.95));
       body.position.y = -h / 2;
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(1.27, 1.27, 0.08, 9), mat(0x69b34c, 0.95));
+      const top = new THREE.Mesh(cylinder(1.27, 1.27, 0.08, 9), mat(0x69b34c, 0.95));
       top.position.y = -0.02;
       rock.add(body, top);
       shadow(rock);
@@ -88,7 +89,7 @@ export class JungleTreasureStage extends JungleStage {
     this.block(6.4, -3.2, 0.3, 1.5, 0.5, 0, 0x8a5a33);
 
     // Treasure chest on a little stone dais at the far side of the clearing.
-    const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 0.24, 20), mat(0xb9b2a3, 0.95));
+    const dais = new THREE.Mesh(cylinder(2.3, 2.6, 0.24, 20), mat(0xb9b2a3, 0.95));
     dais.position.set(this.chestPos.x, 0.12, this.chestPos.z);
     dais.receiveShadow = true;
     this.group.add(dais);
@@ -175,13 +176,13 @@ export class JungleTreasureStage extends JungleStage {
   private jungleBlob(rand: () => number, x: number, z: number): void {
     const t = new THREE.Group();
     const h = 3.6 + rand() * 2;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.4, h, 8), mat(0x7a5230));
+    const trunk = new THREE.Mesh(cylinder(0.26, 0.4, h, 8), mat(0x7a5230));
     trunk.position.y = h / 2;
     t.add(trunk);
     for (let i = 0; i < 4; i++) {
       const leaf = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(1.4 + rand() * 0.9, 1),
-        mat([0x2f9e44, 0x37b24d, 0x2b8a3e, 0x40c057][i % 4], 0.9, { flatShading: true }),
+        leafy(1.4 + rand() * 0.9),
+        mat([0x2f9e44, 0x37b24d, 0x2b8a3e, 0x40c057][i % 4], 0.9),
       );
       leaf.position.set((rand() - 0.5) * 2.2, h + rand() * 1.3 - 0.3, (rand() - 0.5) * 2.2);
       t.add(leaf);

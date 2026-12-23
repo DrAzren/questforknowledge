@@ -203,7 +203,7 @@ function scalpField(): Field {
 /** One combed lock of hair: a tapering, slightly flattened strand laid over the scalp. */
 function lock(points: V3[], width: number, thick: number, lift: number[], rootWidth = 0.55): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points.map((p, i) => onScalp(p, lift[Math.min(i, lift.length - 1)])), false, 'centripetal');
-  const N = 15, M = 8;
+  const N = 12, M = 8;
   const pos: number[] = [];
   const index: number[] = [];
   const centre = new THREE.Vector3(...HAIR_C);
@@ -240,7 +240,7 @@ function lock(points: V3[], width: number, thick: number, lift: number[], rootWi
 }
 
 function hairGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [surface(scalpField(), [-0.19, 0.88, -0.21], [0.19, 1.31, 0.17], 0.016)];
+  const parts: THREE.BufferGeometry[] = [surface(scalpField(), [-0.19, 0.88, -0.21], [0.19, 1.31, 0.17], 0.02)];
   // The parting is on his left. From it the fringe is combed across the forehead to his right,
   // each lock lying over the next, tips pointing down and away.
   const sweep: [V3[], number, number][] = [
@@ -291,6 +291,24 @@ function mergePlain(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const out = mergeGeometries(parts, false)!;
   parts.forEach((g) => g.dispose());
   return out;
+}
+
+/** Paint a whole part one colour, so parts of different colours can share a mesh. */
+function tint(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
+  const c = new THREE.Color(color);
+  const n = g.attributes.position.count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+
+/** Join painted parts (all indexed or all not). */
+function joinTinted(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const keep = ['position', 'normal', 'color', 'skinIndex', 'skinWeight'];
+  const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of flat) for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
+  return mergeGeometries(flat, false)!;
 }
 
 /** A round cord through the given points. */
@@ -602,11 +620,10 @@ export function buildAvatar(): Avatar {
   const skeleton = new THREE.Skeleton(names.map((n) => bones.get(n)!));
 
   const skinMat = new THREE.MeshPhysicalMaterial({ color: C.skin, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffb08a), emissive: 0x6b2a12, emissiveIntensity: 0.16 });
-  const plain = (color: number, roughness: number): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness });
-  const wear = (geo: THREE.BufferGeometry, material: THREE.Material): THREE.SkinnedMesh => {
+  const wear = (geo: THREE.BufferGeometry, material: THREE.Material, cast = true): THREE.SkinnedMesh => {
     const m = new THREE.SkinnedMesh(geo, material);
     m.bind(skeleton, new THREE.Matrix4());
-    m.castShadow = true;
+    m.castShadow = cast;
     m.receiveShadow = false;
     // Skinned bounds are unreliable; Affan is always on screen anyway.
     m.frustumCulled = false;
@@ -616,14 +633,16 @@ export function buildAvatar(): Avatar {
 
   // Clothes and hands.
   const hoodie = hoodieField();
-  wear(skin(surface(hoodie, [-0.38, 0.45, -0.17], [0.38, 0.95, 0.15], 0.0145), names, [...SPINE, ...ARMS], true), painted('hoodie', 0.86));
-  wear(skin(surface(teeField, [-0.14, 0.48, -0.12], [0.14, 0.86, 0.12], 0.018), names, SPINE), plain(C.tee, 0.88));
-  wear(skin(surface(trouserField(), [-0.17, 0.05, -0.12], [0.17, 0.56, 0.12], 0.016), names, [['Hips', [-0.04, 0.5, 0], [0.04, 0.5, 0]], ...LEGS]), painted('trousers', 0.88));
-  const shoes = surface(shoeUpper, [-0.2, -0.01, -0.09], [0.2, 0.16, 0.22], 0.0105);
+  wear(skin(surface(hoodie, [-0.38, 0.45, -0.17], [0.38, 0.95, 0.15], 0.0165), names, [...SPINE, ...ARMS], true), painted('hoodie', 0.86));
+  // Small plainly coloured things (tee, soles, laces, zip, strings) end up in one mesh.
+  const trims: THREE.BufferGeometry[] = [];
+  trims.push(tint(skin(surface(teeField, [-0.14, 0.48, -0.12], [0.14, 0.86, 0.12], 0.022), names, SPINE), C.tee));
+  wear(skin(surface(trouserField(), [-0.17, 0.05, -0.12], [0.17, 0.56, 0.12], 0.0185), names, [['Hips', [-0.04, 0.5, 0], [0.04, 0.5, 0]], ...LEGS]), painted('trousers', 0.88));
+  const shoes = surface(shoeUpper, [-0.2, -0.01, -0.09], [0.2, 0.16, 0.22], 0.012);
   const footSkin = (g: THREE.BufferGeometry): THREE.BufferGeometry => skin(g, names, mirror([['Foot', [0.1, 0.09, 0.0], [0.105, 0.04, 0.05]], ['ToeBase', [0.122, 0.03, 0.12], [0.13, 0.03, 0.16]]]));
-  wear(footSkin(shoes), painted('shoe', 0.5));
-  const soleGeo = surface(shoeSole, [-0.2, -0.02, -0.12], [0.2, 0.05, 0.22], 0.012);
-  wear(footSkin(soleGeo), plain(C.sole, 0.55));
+  wear(footSkin(shoes), painted('shoe', 0.5), false);
+  const soleGeo = surface(shoeSole, [-0.2, -0.02, -0.12], [0.2, 0.05, 0.22], 0.015);
+  trims.push(tint(footSkin(soleGeo), C.sole));
   const laces: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
     const z = 0.042 + i * 0.021;
@@ -636,13 +655,13 @@ export function buildAvatar(): Avatar {
     });
     laces.push(cord(pts, 0.0052, false, 10));
   }
-  wear(footSkin(mergePlain(laces)), plain(0xffffff, 0.7));
-  const hands = surface(handField(), [-0.42, 0.42, -0.06], [0.42, 0.6, 0.08], 0.0084);
-  const neck = surface(limb([0, 0.8, -0.012], [0, 0.96, -0.004], 0.048, 0.046), [-0.07, 0.74, -0.08], [0.07, 1.02, 0.07], 0.012);
+  trims.push(tint(footSkin(mergePlain(laces)), 0xffffff));
+  const hands = surface(handField(), [-0.42, 0.42, -0.06], [0.42, 0.6, 0.08], 0.0094);
+  const neck = surface(limb([0, 0.8, -0.012], [0, 0.96, -0.004], 0.048, 0.046), [-0.07, 0.74, -0.08], [0.07, 1.02, 0.07], 0.018);
   wear(mergeGeometries([
     skin(hands, names, mirror([['ForeArm', [0.27, 0.584, 0], [0.3, 0.556, 0]], ['Hand', [0.318, 0.538, 0], [0.39, 0.46, 0]]])),
     skin(neck, names, [['Spine', [0, 0.76, -0.01], [0, 0.81, -0.01]], ['neck', [0, 0.83, -0.01], [0, 0.86, -0.01]], ['Head', [0, 0.9, 0], [0, 1.0, 0]]]),
-  ])!, skinMat);
+  ])!, skinMat, false);
 
   // Zip edges, drawstrings and pocket seams, laid on the surface of the hoodie.
   const onHoodie = (x: number, y: number, lift: number): THREE.Vector3 => new THREE.Vector3(x, y, (frontOf(hoodie, x, y, 0.2, -0.05) ?? 0.09) + lift);
@@ -654,8 +673,8 @@ export function buildAvatar(): Avatar {
     strings.push(cord([onHoodie(s * 0.127, 0.522, 0), onHoodie(s * 0.122, 0.56, 0), onHoodie(s * 0.106, 0.595, 0), onHoodie(s * 0.09, 0.622, 0), onHoodie(s * 0.072, 0.628, 0)], 0.0024));
     zip.push(cord([onHoodie(s * 0.0628, 0.706, 0.0035), onHoodie(s * 0.0626, 0.69, 0.0035)], 0.0058, false, 4));
   }
-  wear(skin(mergePlain(zip), names, SPINE), new THREE.MeshStandardMaterial({ color: C.grey, roughness: 0.35, metalness: 0.2 }));
-  wear(skin(mergePlain(strings), names, SPINE), plain(C.navyDark, 0.8));
+  trims.push(tint(skin(mergePlain(zip), names, SPINE), C.grey), tint(skin(mergePlain(strings), names, SPINE), C.navyDark));
+  wear(joinTinted(trims), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), false);
 
   // ---- Head: one rigid group, modelled in rest-pose coordinates, carried by the head bone.
   const head = new THREE.Group();
@@ -669,7 +688,7 @@ export function buildAvatar(): Avatar {
     parent.add(m);
     return m;
   };
-  put(surface(headField, [-0.18, 0.91, -0.18], [0.18, 1.28, 0.19], 0.0105), skinMat, head, true);
+  put(surface(headField, [-0.18, 0.91, -0.18], [0.18, 1.28, 0.19], 0.0125), skinMat, head, true);
   put(hairGeometry(), new THREE.MeshStandardMaterial({ color: C.hair, roughness: 0.42 }), head, true);
 
   // Rosy cheeks and the soft shade inside the ears, painted on the skin.
@@ -689,9 +708,11 @@ export function buildAvatar(): Avatar {
   irisMat.emissive.setHex(0xffffff);
   irisMat.emissiveMap = irisMat.map;
   irisMat.emissiveIntensity = 0.3;
-  const lashMat = plain(0x2a1a14, 0.6);
+  const lidMat = skinMat.clone();
+  lidMat.vertexColors = true;
+  lidMat.color.set(0xffffff);
   const irisAngle = 0.5;
-  const irisGeo = new THREE.SphereGeometry(EYE_R * 1.008, 32, 10, 0, Math.PI * 2, 0, irisAngle);
+  const irisGeo = new THREE.SphereGeometry(EYE_R * 1.008, 24, 6, 0, Math.PI * 2, 0, irisAngle);
   {
     // Lay the round texture flat over the cap, then turn the cap to look forward.
     const p = irisGeo.attributes.position, uv = irisGeo.attributes.uv;
@@ -699,25 +720,30 @@ export function buildAvatar(): Avatar {
     for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + (p.getX(i) / rim) * 0.5, 0.5 - (p.getZ(i) / rim) * 0.5);
     irisGeo.rotateX(Math.PI / 2);
   }
-  const lidGeo = new THREE.SphereGeometry(EYE_R * 1.03, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-  const lashGeo = new THREE.TorusGeometry(EYE_R * 1.035, 0.0021, 8, 32, Math.PI);
+  const lidGeo = new THREE.SphereGeometry(EYE_R * 1.03, 22, 9, 0, Math.PI * 2, 0, Math.PI / 2);
+  const lashGeo = new THREE.TorusGeometry(EYE_R * 1.035, 0.0021, 6, 20, Math.PI);
   lashGeo.rotateX(Math.PI / 2);
+  const upperGeo = joinTinted([tint(lidGeo.clone(), C.skin), tint(lashGeo, 0x2a1a14)]);
+  const lowerGeo = joinTinted([tint(lidGeo.clone(), C.skin)]);
+  const whites: THREE.BufferGeometry[] = [];
   const eyes = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(s * EYE[0], EYE[1], EYE[2]);
     g.rotation.y = s * 0.1;
     g.scale.set(1.06, 1, 1);
-    put(new THREE.SphereGeometry(EYE_R, 28, 20), eyeWhite, g);
+    g.updateMatrix();
+    whites.push(new THREE.SphereGeometry(EYE_R, 20, 14).applyMatrix4(g.matrix));
     const iris = put(irisGeo, irisMat, g);
     const upper = new THREE.Group();
-    put(lidGeo, skinMat, upper);
-    put(lashGeo, lashMat, upper);
+    put(upperGeo, lidMat, upper);
     const lower = new THREE.Group();
-    put(lidGeo, skinMat, lower).rotation.x = Math.PI;
+    put(lowerGeo, lidMat, lower).rotation.x = Math.PI;
     g.add(upper, lower);
     head.add(g);
     return { iris, upper, lower };
   });
+
+  put(mergePlain(whites), eyeWhite);
 
   // Eyebrows: soft tapering arcs on the brow.
   const brows = [-1, 1].map((s) => {
@@ -739,15 +765,19 @@ export function buildAvatar(): Avatar {
   put(facePatch(0, 0.9835, 0.138, 0.1035, 0.0016), mouthMat);
 
   // Glasses: rounded black rectangles, blue on the front of each temple arm and at its tip.
-  const frame = plain(C.black, 0.3);
-  const blue = plain(C.blue, 0.35);
   const W = 0.106, H = 0.076, RIM = 0.0048;
-  const outline = new THREE.Shape();
-  roundedRect(outline, W, H, 0.02);
-  const hole = new THREE.Path();
-  roundedRect(hole, W - RIM * 2, H - RIM * 2, 0.0165);
-  outline.holes.push(hole);
-  const rimGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0022, bevelSize: 0.0015, bevelSegments: 3, curveSegments: 8 });
+  // The rim is one round bar bent into a rounded rectangle, a little deeper than it is wide.
+  const bar = RIM * 0.78;
+  const [hw, hh, corner] = [(W - RIM) / 2, (H - RIM) / 2, 0.018];
+  const loop: THREE.Vector3[] = [];
+  [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], q) => {
+    for (let k = 0; k <= 4; k++) {
+      const a = (q + k / 4) * (Math.PI / 2);
+      loop.push(new THREE.Vector3(sx * (hw - corner) + Math.cos(a) * corner, sy * (hh - corner) + Math.sin(a) * corner, 0));
+    }
+  });
+  const rimGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop, true, 'centripetal'), 56, bar, 8, true);
+  rimGeo.scale(1, 1, 1.3).translate(0, 0, 0.0025);
   const lensShape = new THREE.Shape();
   roundedRect(lensShape, W - RIM * 2, H - RIM * 2, 0.0165);
   const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, roughness: 0.05, depthWrite: false });
@@ -775,8 +805,7 @@ export function buildAvatar(): Avatar {
   }
   const bridge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.0155, 1.072, FZ - 0.001), new THREE.Vector3(0, 1.0765, FZ + 0.003), new THREE.Vector3(0.0155, 1.072, FZ - 0.001)]), 12, 0.0042, 10, false);
   frames.push(bridge.toNonIndexed());
-  put(mergePlain(frames), frame, head, true);
-  put(mergePlain(blues), blue, head, true);
+  put(joinTinted([...frames.map((g) => tint(g, C.black)), ...blues.map((g) => tint(g, C.blue))]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }));
   put(mergePlain(lenses), lensMat).renderOrder = 2;
 
   const api: Avatar = {

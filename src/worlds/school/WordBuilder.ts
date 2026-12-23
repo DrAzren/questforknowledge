@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cylinder } from '../../env/shapes';
 import { shuffle } from '../../edu/questions';
 import { boxCollider, type Collider } from '../../engine/Physics';
 import { labelDecal, labelSprite, makeGoalArch, makeSign, mat, rng, shadow } from '../../env/builders';
@@ -136,7 +137,7 @@ export class WordBuilderStage extends SchoolStage {
     const planks = letters.map((_, i) => {
       const m = new THREE.MeshStandardMaterial({ color: 0xffd8a8, roughness: 0.8, transparent: true, opacity: 0.25 });
       const z = segMinZ - 1 - i * 2;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.22, 1.9), m);
+      const mesh = new THREE.Mesh(box(2.9, 0.22, 1.9), m);
       mesh.position.set(0, -0.11, z);
       mesh.receiveShadow = true;
       this.group.add(mesh);
@@ -147,7 +148,7 @@ export class WordBuilderStage extends SchoolStage {
     });
     for (const z of [segMinZ + 0.3, segMinZ - 6.3]) {
       for (const s of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.2, 8), mat(SCHOOL_COLORS[(r + (s > 0 ? 1 : 0)) % 6], 0.6));
+        const post = new THREE.Mesh(cylinder(0.12, 0.14, 1.2, 8), mat(SCHOOL_COLORS[(r + (s > 0 ? 1 : 0)) % 6], 0.6));
         post.position.set(s * 1.7, 0.6, z);
         this.decor.add(post);
       }

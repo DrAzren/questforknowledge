@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cone, crystal, cylinder, gem, leafy, peak, sphere } from './shapes';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeInto, shadow, type Updatable } from './builders';
 import type { FlatShape } from './desert';
@@ -21,13 +22,13 @@ function sm(key: string, color: number, roughness = 0.9, extra: Partial<THREE.Me
   return m;
 }
 const snowMat = (): THREE.MeshStandardMaterial => sm('snow', SNOW, 0.95);
-const iceMat = (): THREE.MeshStandardMaterial => sm('ice', ICE, 0.2, { emissive: ICE_DEEP, emissiveIntensity: 0.22, flatShading: true });
+const iceMat = (): THREE.MeshStandardMaterial => sm('ice', ICE, 0.2, { emissive: ICE_DEEP, emissiveIntensity: 0.22 });
 const darkMat = (): THREE.MeshStandardMaterial => sm('dark', 0x26324a, 0.7);
 const orangeMat = (): THREE.MeshStandardMaterial => sm('orange', 0xff922b, 0.7);
 const coralMat = (): THREE.MeshStandardMaterial => sm('coral', CORAL, 0.8);
 
 function ball(r: number, m: THREE.Material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, detail = 14): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, detail, Math.max(8, Math.round(detail * 0.7))), m);
+  const mesh = new THREE.Mesh(sphere(r, detail, Math.max(8, Math.round(detail * 0.7))), m);
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);
   return mesh;
@@ -55,7 +56,7 @@ function bake(parts: THREE.Mesh[]): THREE.Mesh {
 /** A pine tree with snow on every tier. */
 export function makeSnowTree(rand: () => number, scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.8, 7), sm('trunk', 0x7a5236));
+  const trunk = new THREE.Mesh(cylinder(0.16, 0.22, 0.8, 7), sm('trunk', 0x7a5236));
   trunk.position.y = 0.4;
   g.add(trunk);
   const tiers = 3 + (rand() < 0.4 ? 1 : 0);
@@ -63,12 +64,12 @@ export function makeSnowTree(rand: () => number, scale = 1): THREE.Group {
     const r = 1.2 - i * (0.9 / tiers);
     const h = 1.25;
     const y = 0.7 + i * 0.68;
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), sm('pine', 0x2f7d5b, 0.9, { flatShading: true }));
-    cone.position.y = y + h / 2;
+    const tier = new THREE.Mesh(cone(r, h, 8), sm('pine', 0x2f7d5b, 0.9));
+    tier.position.y = y + h / 2;
     const capH = h * 0.6;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.74, capH, 8), snowMat());
+    const cap = new THREE.Mesh(cone(r * 0.74, capH, 8), snowMat());
     cap.position.y = y + h - capH / 2 + 0.03;
-    g.add(cone, cap);
+    g.add(tier, cap);
   }
   g.scale.setScalar(scale * (0.9 + rand() * 0.35));
   g.rotation.y = rand() * 6;
@@ -82,19 +83,19 @@ export function makeSnowman(rand: () => number): THREE.Group {
   g.add(ball(0.58, snowMat(), 0, 0.5, 0), ball(0.42, snowMat(), 0, 1.26, 0), ball(0.3, snowMat(), 0, 1.84, 0));
   for (const s of [-1, 1]) g.add(ball(0.045, darkMat(), s * 0.11, 1.9, 0.27, 1, 1, 1, 8));
   for (const y of [1.12, 1.3, 1.48]) g.add(ball(0.05, darkMat(), 0, y, 0.41 - Math.abs(y - 1.26) * 0.25, 1, 1, 1, 8));
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.3, 8), orangeMat());
+  const nose = new THREE.Mesh(cone(0.055, 0.3, 8), orangeMat());
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 1.83, 0.42);
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.085, 8, 18), rand() < 0.5 ? coralMat() : sm('scarfBlue', 0x4dabf7, 0.8));
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 1.6;
-  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 12), darkMat());
+  const hat = new THREE.Mesh(cylinder(0.2, 0.2, 0.3, 12), darkMat());
   hat.position.y = 2.24;
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.04, 14), darkMat());
+  const brim = new THREE.Mesh(cylinder(0.33, 0.33, 0.04, 14), darkMat());
   brim.position.y = 2.1;
   g.add(nose, scarf, hat, brim);
   for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), sm('trunk', 0x7a5236));
+    const arm = new THREE.Mesh(cylinder(0.03, 0.03, 0.7, 5), sm('trunk', 0x7a5236));
     arm.position.set(s * 0.62, 1.42, 0);
     arm.rotation.z = s * -0.95;
     g.add(arm);
@@ -120,7 +121,7 @@ export function makePenguin(phase = 0): Updatable & { userData: { mode: PenguinM
     still.push(ball(0.035, darkMat(), s * 0.08, 0.99, 0.2, 1, 1, 1, 8));
     still.push(ball(0.11, orangeMat(), s * 0.14, 0.035, 0.1, 1, 0.3, 1.5, 8));
   }
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 8), orangeMat());
+  const beak = new THREE.Mesh(cone(0.06, 0.16, 8), orangeMat());
   beak.rotation.x = Math.PI / 2;
   beak.position.set(0, 0.9, 0.26);
   still.push(beak);
@@ -180,8 +181,8 @@ export function makePolarBear(): THREE.Group {
 /** An igloo with a dark doorway facing +z. */
 export function makeIgloo(radius = 1.7): THREE.Group {
   const g = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), sm('igloo', 0xdcecf9, 0.9, { flatShading: true }));
-  const porch = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, radius * 0.7, 10, 1, false, 0, Math.PI), sm('igloo', 0xdcecf9, 0.9, { flatShading: true }));
+  const dome = new THREE.Mesh(sphere(radius, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), sm('igloo', 0xdcecf9, 0.9));
+  const porch = new THREE.Mesh(cylinder(radius * 0.42, radius * 0.42, radius * 0.7, 10, 1, false, 0, Math.PI), sm('igloo', 0xdcecf9, 0.9));
   porch.rotation.set(Math.PI / 2, Math.PI / 2, 0);
   porch.position.set(0, 0, radius * 1.0);
   const door = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.3, 12, 0, Math.PI), sm('doorway', 0x1f2f4a, 1));
@@ -194,11 +195,9 @@ export function makeIgloo(radius = 1.7): THREE.Group {
 /** A snow-capped mountain for the horizon. */
 export function makeMountain(size: number): THREE.Group {
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.ConeGeometry(size * 0.8, size, 6), sm('mountain', 0x86a3c9, 1, { flatShading: true }));
-  rock.position.y = size / 2;
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(size * 0.4, size * 0.48, 6), snowMat());
-  cap.position.y = size * 0.775;
-  g.add(rock, cap);
+  g.add(new THREE.Mesh(peak(size * 0.82, size, 0.2, 0, 0, 32), sm('mountain', 0x86a3c9, 1)));
+  // The snow lies on the same slope, a little proud of the rock.
+  g.add(new THREE.Mesh(peak(size * 0.82, size * 1.012, 0.2, 0.5, 0.018, 32), snowMat()));
   mergeInto(g, [], false);
   return g;
 }
@@ -208,7 +207,7 @@ export function makeIceCrystals(rand: () => number, material: THREE.Material, sc
   const g = new THREE.Group();
   for (let i = 0; i < count; i++) {
     const h = (0.7 + rand() * 1.0) * scale;
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.2 * scale * (0.7 + rand() * 0.6), h, 5), material);
+    const c = new THREE.Mesh(crystal(0.17 * scale * (0.7 + rand() * 0.6), h), material);
     const a = rand() * Math.PI * 2;
     const d = i === 0 ? 0 : 0.25 * scale + rand() * 0.2 * scale;
     c.position.set(Math.cos(a) * d, h / 2, Math.sin(a) * d);
@@ -222,9 +221,9 @@ export function makeIceCrystals(rand: () => number, material: THREE.Material, sc
 /** A flat sheet of floating ice to stand on. Top surface at y = 0. */
 export function makeIceFloe(size: number): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(size / 2, size / 2 * 0.9, 0.5, 8), iceMat());
+  const body = new THREE.Mesh(cylinder(size / 2, size / 2 * 0.9, 0.5, 8), iceMat());
   body.position.y = -0.25;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(size / 2 * 0.96, size / 2 * 0.96, 0.08, 8), snowMat());
+  const top = new THREE.Mesh(cylinder(size / 2 * 0.96, size / 2 * 0.96, 0.08, 8), snowMat());
   top.position.y = -0.03;
   g.add(body, top);
   g.rotation.y = Math.PI / 8;
@@ -234,11 +233,11 @@ export function makeIceFloe(size: number): THREE.Group {
 /** One plank of an ice bridge. Top surface at y = 0. */
 export function makeIcePlank(width: number, length: number): THREE.Group {
   const g = new THREE.Group();
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(width, 0.4, length * 0.94), iceMat());
+  const slab = new THREE.Mesh(box(width, 0.4, length * 0.94), iceMat());
   slab.position.y = -0.2;
   g.add(slab);
   for (const s of [-1, 1]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, length * 0.94), snowMat());
+    const edge = new THREE.Mesh(box(0.22, 0.14, length * 0.94), snowMat());
     edge.position.set(s * (width / 2 - 0.08), 0.03, 0);
     g.add(edge);
   }
@@ -270,9 +269,9 @@ export type AnswerPadMesh = THREE.Group & { userData: { setFace(f: FaceSpec): vo
  */
 export function makeAnswerPad(radius: number, height: number): AnswerPadMesh {
   const g = new THREE.Group() as AnswerPadMesh;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.1, height, 10), iceMat());
+  const body = new THREE.Mesh(cylinder(radius, radius * 1.1, height, 10), iceMat());
   body.position.y = -height / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, 0.14, 20), snowMat());
+  const rim = new THREE.Mesh(cylinder(radius * 1.04, radius * 1.04, 0.14, 20), snowMat());
   rim.position.y = -0.075;
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -441,7 +440,7 @@ export type SnowGuardian = Updatable & {
 export function makeSnowGuardian(): SnowGuardian {
   const g = new THREE.Group() as unknown as SnowGuardian;
   const snow = new THREE.MeshStandardMaterial({ color: 0xf2f7fd, roughness: 0.95 });
-  const ice = new THREE.MeshStandardMaterial({ color: ICE, roughness: 0.2, emissive: ICE_DEEP, emissiveIntensity: 0.3, flatShading: true });
+  const ice = new THREE.MeshStandardMaterial({ color: ICE, roughness: 0.2, emissive: ICE_DEEP, emissiveIntensity: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1d2a5c, roughness: 0.5 });
   const coral = new THREE.MeshStandardMaterial({ color: CORAL, roughness: 0.85 });
 
@@ -451,7 +450,7 @@ export function makeSnowGuardian(): SnowGuardian {
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2 + 0.3;
     const h = 0.7 + (i % 3) * 0.3;
-    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.26, h, 5), ice);
+    const shard = new THREE.Mesh(crystal(0.21, h), ice);
     shard.position.set(Math.cos(a) * 1.75, h / 2 - 0.05, Math.sin(a) * 1.75);
     shard.rotation.set(Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4);
     lower.add(shard);
@@ -465,7 +464,7 @@ export function makeSnowGuardian(): SnowGuardian {
   const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.24, 10, 26), coral);
   scarf.rotation.x = Math.PI / 2;
   scarf.position.y = 0.92;
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.1, 0.16), coral);
+  const tail = new THREE.Mesh(box(0.42, 1.1, 0.16), coral);
   tail.position.set(-0.62, 0.36, 1.02);
   tail.rotation.set(0.28, 0, 0.16);
   torso.add(scarf, tail);
@@ -485,7 +484,7 @@ export function makeSnowGuardian(): SnowGuardian {
     head.add(ball(0.17, new THREE.MeshStandardMaterial({ color: 0xffa8b8, roughness: 0.9 }), s * 0.6, 0.62, 0.7, 1, 0.7, 0.4, 10));
     return eye;
   });
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xff922b, roughness: 0.7 }));
+  const nose = new THREE.Mesh(cone(0.14, 0.6, 10), new THREE.MeshStandardMaterial({ color: 0xff922b, roughness: 0.7 }));
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, 0.76, 1.2);
   const smile = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 8, 18, Math.PI), dark);
@@ -497,7 +496,7 @@ export function makeSnowGuardian(): SnowGuardian {
   for (let i = 0; i < 5; i++) {
     const a = (i - 2) * 0.42;
     const h = 0.95 - Math.abs(i - 2) * 0.2;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.17, h, 5), ice);
+    const spike = new THREE.Mesh(crystal(0.15, h), ice);
     spike.position.set(Math.sin(a) * 0.62, 1.55 + h / 2 - Math.abs(i - 2) * 0.1, Math.cos(a) * 0.3 - 0.05);
     spike.rotation.z = -a * 0.6;
     crown.add(spike);
@@ -518,20 +517,20 @@ export function makeSnowGuardian(): SnowGuardian {
   });
 
   // The Frozen Crystal, sealed in a shell of frost, with five dark shards circling it.
-  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xbfefff, roughness: 0.1, emissive: 0x66d9ff, emissiveIntensity: 0.12, flatShading: true });
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xbfefff, roughness: 0.1, emissive: 0x66d9ff, emissiveIntensity: 0.12 });
   const holder = new THREE.Group();
   holder.position.set(0, 2.75, 2.0);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), crystalMat);
-  crystal.scale.set(0.8, 1.35, 0.8);
+  const core = new THREE.Mesh(gem(0.62), crystalMat);
+  core.scale.set(0.8, 1.35, 0.8);
   const shell = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.0, 1),
-    new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.35, transparent: true, opacity: 0.45, flatShading: true, depthWrite: false }),
+    leafy(1.0),
+    new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.35, transparent: true, opacity: 0.45, depthWrite: false }),
   );
   const glow = new THREE.PointLight(0x9be7ff, 0, 22, 1.6);
-  holder.add(crystal, shell, glow);
+  holder.add(core, shell, glow);
   const shards = [0, 1, 2, 3, 4].map((i) => {
-    const m = new THREE.MeshStandardMaterial({ color: 0x8aa0b8, roughness: 0.4, emissive: 0xffe066, emissiveIntensity: 0, flatShading: true });
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), m);
+    const m = new THREE.MeshStandardMaterial({ color: 0x8aa0b8, roughness: 0.4, emissive: 0xffe066, emissiveIntensity: 0 });
+    const s = new THREE.Mesh(gem(0.2), m);
     s.scale.set(0.75, 1.3, 0.75);
     holder.add(s);
     return { mesh: s, mat: m, a: (i / 5) * Math.PI * 2 };
@@ -586,9 +585,9 @@ export function makeSnowGuardian(): SnowGuardian {
       arm.rotation.x = -1.08 - lift - cheer * 1.55 + breathe * 0.02;
       arm.rotation.z = -s * (0.5 - cheer * 0.2);
     });
-    // The crystal sits between the mittens and rises overhead in the finale.
+    // The core sits between the mittens and rises overhead in the finale.
     holder.position.set(0, 2.75 + lift * 0.9 + cheer * 4.0 + Math.sin(time * 1.8) * 0.06, 2.0 - cheer * 1.5);
-    crystal.rotation.y = time * (0.5 + lit * 0.25);
+    core.rotation.y = time * (0.5 + lit * 0.25);
     shell.rotation.y = -time * 0.2;
     const target = lit / 5;
     glowNow += (target - glowNow) * Math.min(1, dt * 2);

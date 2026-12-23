@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { labelDecal, labelTexture, mat, mergeInto, shadow, type Updatable } from './builders';
+import { bar, box, cone, cylinder, leafy, sphere } from './shapes';
+import { bakeColours, labelDecal, labelTexture, mat, mergeInto, shadow, type Updatable } from './builders';
 
 /** Scenery and props for the magic school world. */
 
@@ -21,7 +22,7 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
 /** A toy alphabet block: a coloured cube with a letter on top and on its front. */
 export function makeLetterBlock(letter: string, color: number, size = 1.7, height = 0.7): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(size, height, size), mat(color, 0.7));
+  const body = new THREE.Mesh(box(size, height, size), mat(color, 0.7));
   body.position.y = -height / 2;
   const trimTop = new THREE.Mesh(
     new THREE.PlaneGeometry(size * 0.84, size * 0.84),
@@ -46,9 +47,9 @@ export function makeLetterBlock(letter: string, color: number, size = 1.7, heigh
 /** A chalkboard in a wooden frame. `setText` rewrites what is chalked on it. */
 export function makeBlackboard(width: number, height: number, text = ''): THREE.Group & { userData: { setText(t: string, sub?: string): void } } {
   const g = new THREE.Group() as THREE.Group & { userData: { setText(t: string, sub?: string): void } };
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.3, height + 0.3, 0.16), mat(0xb9834a, 0.8));
+  const frame = new THREE.Mesh(box(width + 0.3, height + 0.3, 0.16), mat(0xb9834a, 0.8));
   g.add(frame);
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(width * 0.7, 0.08, 0.26), mat(0x9a6b3c, 0.8));
+  const tray = new THREE.Mesh(box(width * 0.7, 0.08, 0.26), mat(0x9a6b3c, 0.8));
   tray.position.set(0, -height / 2 - 0.12, 0.12);
   g.add(tray);
   const c = document.createElement('canvas');
@@ -86,13 +87,13 @@ export function makeBlackboard(width: number, height: number, text = ''): THREE.
 /** A giant colouring pencil standing on its flat end, point up. */
 export function makePencil(height: number, color: number, radius = 0.26): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height * 0.72, 6), mat(color, 0.6));
+  const body = new THREE.Mesh(cylinder(radius, radius, height * 0.72, 6), mat(color, 0.6));
   body.position.y = height * 0.36;
-  const wood = new THREE.Mesh(new THREE.ConeGeometry(radius, height * 0.2, 6), mat(0xf1cf9a, 0.8));
+  const wood = new THREE.Mesh(cone(radius, height * 0.2, 6), mat(0xf1cf9a, 0.8));
   wood.position.y = height * 0.82;
-  const lead = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.42, height * 0.085, 6), mat(color, 0.5));
+  const lead = new THREE.Mesh(cone(radius * 0.42, height * 0.085, 6), mat(color, 0.5));
   lead.position.y = height * 0.9 + height * 0.02;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.04, radius * 1.04, height * 0.05, 6), mat(0xdee2e6, 0.4));
+  const band = new THREE.Mesh(cylinder(radius * 1.04, radius * 1.04, height * 0.05, 6), mat(0xdee2e6, 0.4));
   band.position.y = height * 0.03;
   g.add(body, wood, lead, band);
   return g;
@@ -107,23 +108,25 @@ export function makeBookStack(rand: () => number, height: number, size = 1.9): T
     const w = size * (0.9 + rand() * 0.12);
     const d = size * (0.72 + rand() * 0.12);
     const book = new THREE.Group();
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(w, th * 0.96, d), mat(SCHOOL_COLORS[Math.floor(rand() * SCHOOL_COLORS.length)], 0.7));
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, th * 0.7, d * 0.97), mat(0xfffbea, 0.9));
+    const cover = new THREE.Mesh(box(w, th * 0.96, d), mat(SCHOOL_COLORS[Math.floor(rand() * SCHOOL_COLORS.length)], 0.7));
+    const pages = new THREE.Mesh(box(w * 0.96, th * 0.7, d * 0.97), mat(0xfffbea, 0.9));
     pages.position.x = w * 0.03;
     book.add(cover, pages);
     book.position.y = -height + th * (i + 0.5);
     book.rotation.y = (rand() - 0.5) * 0.35;
     g.add(book);
   }
-  return shadow(g);
+  shadow(g);
+  bakeColours(g);
+  return g;
 }
 
 /** A big closed storybook that floats as a platform. Top surface at y = 0. */
 export function makeBookPlatform(size: number, color: number): THREE.Group {
   const g = new THREE.Group();
-  const cover = new THREE.Mesh(new THREE.BoxGeometry(size, 0.4, size), mat(color, 0.7));
+  const cover = new THREE.Mesh(box(size, 0.4, size), mat(color, 0.7));
   cover.position.y = -0.2;
-  const pages = new THREE.Mesh(new THREE.BoxGeometry(size * 0.97, 0.28, size * 0.97), mat(0xfffbea, 0.9));
+  const pages = new THREE.Mesh(box(size * 0.97, 0.28, size * 0.97), mat(0xfffbea, 0.9));
   pages.position.set(size * 0.025, -0.2, 0);
   const title = new THREE.Mesh(
     new THREE.PlaneGeometry(size * 0.62, size * 0.3),
@@ -141,7 +144,7 @@ export function makeBookPlatform(size: number, color: number): THREE.Group {
 export function makeBookshelf(rand: () => number, width: number, height: number): THREE.Group {
   const g = new THREE.Group();
   const wood = mat(0xa9744a, 0.8);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.5), wood);
+  const back = new THREE.Mesh(box(width, height, 0.5), wood);
   back.position.y = height / 2;
   g.add(back);
   const rows = Math.floor(height / 0.95);
@@ -151,12 +154,12 @@ export function makeBookshelf(rand: () => number, width: number, height: number)
     while (x < width / 2 - 0.3) {
       const w = 0.12 + rand() * 0.14;
       const h = 0.5 + rand() * 0.28;
-      const book = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.36), mat(SCHOOL_COLORS[Math.floor(rand() * SCHOOL_COLORS.length)], 0.7));
+      const book = new THREE.Mesh(bar(w, h, 0.36), mat(SCHOOL_COLORS[Math.floor(rand() * SCHOOL_COLORS.length)], 0.7));
       book.position.set(x + w / 2, y + h / 2, 0.14);
       g.add(book);
       x += w + 0.015;
     }
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.62), wood);
+    const shelf = new THREE.Mesh(box(width, 0.07, 0.62), wood);
     shelf.position.set(0, y - 0.04, 0.06);
     g.add(shelf);
   }
@@ -167,18 +170,18 @@ export function makeBookshelf(rand: () => number, width: number, height: number)
 export function makeSchoolhouse(width: number, color = 0xffc078): THREE.Group {
   const g = new THREE.Group();
   const h = width * 0.5;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, h, width * 0.5), mat(color, 0.9));
+  const body = new THREE.Mesh(box(width, h, width * 0.5), mat(color, 0.9));
   body.position.y = h / 2;
   g.add(body);
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, width * 0.42, h * 0.5, 4), mat(0xe8590c, 0.9, { flatShading: true }));
+  const roof = new THREE.Mesh(cylinder(0.01, width * 0.42, h * 0.5, 4), mat(0xe8590c, 0.9));
   roof.scale.set(1.45, 1, 0.78);
   roof.rotation.y = Math.PI / 4;
   roof.position.y = h + h * 0.25;
   g.add(roof);
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(width * 0.16, h * 0.7, width * 0.16), mat(0xfff3bf, 0.9));
+  const tower = new THREE.Mesh(box(width * 0.16, h * 0.7, width * 0.16), mat(0xfff3bf, 0.9));
   tower.position.y = h + h * 0.5;
   g.add(tower);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(width * 0.15, h * 0.35, 4), mat(0x1c7ed6, 0.9, { flatShading: true }));
+  const cap = new THREE.Mesh(cone(width * 0.15, h * 0.35, 4), mat(0x1c7ed6, 0.9));
   cap.rotation.y = Math.PI / 4;
   cap.position.y = h + h * 1.02;
   g.add(cap);
@@ -243,7 +246,7 @@ export function makeBeachBall(radius: number): THREE.Mesh {
       g.fillRect((i * 256) / 6, 0, 256 / 6 + 1, 64);
     });
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
+  const m = new THREE.Mesh(sphere(radius, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
   m.castShadow = true;
   return m;
 }
@@ -252,7 +255,7 @@ export function makeBeachBall(radius: number): THREE.Mesh {
 export function makeBallPitBalls(minX: number, maxX: number, minZ: number, maxZ: number, y: number, rand: () => number): THREE.InstancedMesh {
   const area = (maxX - minX) * (maxZ - minZ);
   const count = Math.min(520, Math.floor(area * 3.2));
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 9, 7), new THREE.MeshStandardMaterial({ roughness: 0.4 }), count);
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 10, 6), new THREE.MeshStandardMaterial({ roughness: 0.4 }), count);
   const m4 = new THREE.Matrix4();
   const col = new THREE.Color();
   for (let i = 0; i < count; i++) {
@@ -269,10 +272,10 @@ export function makeBallPitBalls(minX: number, maxX: number, minZ: number, maxZ:
 export function makeFlashCard(emoji: string, width = 2.2): THREE.Group & { userData: { setLabel(t: string): void; frame: THREE.Mesh } } {
   const g = new THREE.Group() as THREE.Group & { userData: { setLabel(t: string): void; frame: THREE.Mesh } };
   const height = width * 1.18;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.3, 8), mat(0xa9744a, 0.8));
+  const post = new THREE.Mesh(cylinder(0.09, 0.11, 1.3, 8), mat(0xa9744a, 0.8));
   post.position.y = 0.65;
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.6 });
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, height + 0.24, 0.14), frameMat);
+  const frame = new THREE.Mesh(box(width + 0.24, height + 0.24, 0.14), frameMat);
   frame.position.y = 1.2 + height / 2;
   const c = document.createElement('canvas');
   c.width = 256;
@@ -308,9 +311,9 @@ export function makeFlashCard(emoji: string, width = 2.2): THREE.Group & { userD
 /** A round, striped podium to stand on. Top surface at y = 0. */
 export function makePodium(radius: number, height: number, color: number): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.08, height, 22), mat(color, 0.7));
+  const body = new THREE.Mesh(cylinder(radius, radius * 1.08, height, 22), mat(color, 0.7));
   body.position.y = -height / 2;
-  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.03, radius * 1.06, height * 0.22, 22), mat(0xffffff, 0.7));
+  const stripe = new THREE.Mesh(cylinder(radius * 1.03, radius * 1.06, height * 0.22, 22), mat(0xffffff, 0.7));
   stripe.position.y = -height * 0.55;
   const top = new THREE.Mesh(
     new THREE.CircleGeometry(radius * 0.86, 28),
@@ -328,17 +331,23 @@ export function makePicketFence(width: number, height = 1.1): THREE.Group {
   const g = new THREE.Group();
   const white = mat(0xffffff, 0.8);
   const n = Math.max(2, Math.round(width / 0.36));
+  // One slat with a rounded, pointed head.
+  const s = new THREE.Shape();
+  s.moveTo(-0.1, 0);
+  s.lineTo(0.1, 0);
+  s.lineTo(0.1, height);
+  s.quadraticCurveTo(0.09, height + 0.07, 0, height + 0.2);
+  s.quadraticCurveTo(-0.09, height + 0.07, -0.1, height);
+  s.closePath();
+  const slat = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelOffset: -0.02, bevelSegments: 1, curveSegments: 3 });
+  slat.translate(0, 0, -0.015);
   for (let i = 0; i < n; i++) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, height, 0.07), white);
-    p.position.set((i / (n - 1) - 0.5) * (width - 0.2), height / 2, 0);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.142, 0.2, 4), white);
-    tip.rotation.y = Math.PI / 4;
-    tip.scale.z = 0.35;
-    tip.position.set(p.position.x, height + 0.1, 0);
-    g.add(p, tip);
+    const p = new THREE.Mesh(slat, white);
+    p.position.x = (i / (n - 1) - 0.5) * (width - 0.2);
+    g.add(p);
   }
   for (const y of [height * 0.3, height * 0.72]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(width, 0.1, 0.05), white);
+    const rail = new THREE.Mesh(box(width, 0.1, 0.05), white);
     rail.position.set(0, y, -0.05);
     g.add(rail);
   }
@@ -349,12 +358,12 @@ export function makePicketFence(width: number, height = 1.1): THREE.Group {
 /** A lily pad with a flower, floating as a platform. Top surface at y = 0. */
 export function makeLilyPad(radius: number): THREE.Group {
   const g = new THREE.Group();
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.94, 0.16, 22, 1, false, 0.25, Math.PI * 2 - 0.5), mat(0x40c057, 0.8));
+  const pad = new THREE.Mesh(cylinder(radius, radius * 0.94, 0.16, 22, 1, false, 0.25, Math.PI * 2 - 0.5), mat(0x40c057, 0.8));
   pad.position.y = -0.08;
   const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.45, radius * 0.52, 24), mat(0x2f9e44, 0.8));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.006;
-  const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), mat(0xff8fb1, 0.6));
+  const flower = new THREE.Mesh(leafy(0.2), mat(0xff8fb1, 0.6));
   flower.position.set(radius * 0.6, 0.12, -radius * 0.5);
   flower.scale.y = 0.6;
   g.add(pad, ring, flower);
@@ -366,12 +375,12 @@ export function makeEasel(emoji: string): THREE.Group & { userData: { setWord(t:
   const g = new THREE.Group() as THREE.Group & { userData: { setWord(t: string): void } };
   const wood = mat(0xa9744a, 0.8);
   for (const [x, rz] of [[-0.9, 0.16], [0.9, -0.16]] as [number, number][]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.6, 6), wood);
+    const leg = new THREE.Mesh(cylinder(0.06, 0.07, 3.6, 6), wood);
     leg.position.set(x, 1.75, 0);
     leg.rotation.z = rz;
     g.add(leg);
   }
-  const back = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.6, 6), wood);
+  const back = new THREE.Mesh(cylinder(0.06, 0.07, 3.6, 6), wood);
   back.position.set(0, 1.7, -0.7);
   back.rotation.x = -0.4;
   g.add(back);
@@ -397,7 +406,7 @@ export function makeEasel(emoji: string): THREE.Group & { userData: { setWord(t:
     tex.needsUpdate = true;
   };
   draw('');
-  const board = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.0, 0.1), mat(0xffffff, 0.8));
+  const board = new THREE.Mesh(box(3.0, 3.0, 0.1), mat(0xffffff, 0.8));
   board.position.set(0, 2.5, 0.12);
   board.rotation.x = -0.1;
   const face = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 2.86), new THREE.MeshBasicMaterial({ map: tex }));
@@ -412,14 +421,14 @@ export function makeEasel(emoji: string): THREE.Group & { userData: { setWord(t:
 /** A spinning playground post with a bar. The stage adds the beads on its ends as moving obstacles. */
 export function makeSpinnerPost(armRadius: number): Updatable & { userData: { arm: THREE.Group } } {
   const g = new THREE.Group() as unknown as Updatable & { userData: { arm: THREE.Group } };
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.5, 12), mat(0x4dabf7, 0.5));
+  const post = new THREE.Mesh(cylinder(0.2, 0.26, 1.5, 12), mat(0x4dabf7, 0.5));
   post.position.y = 0.75;
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.16, 16), mat(0xffd43b, 0.6));
+  const base = new THREE.Mesh(cylinder(0.6, 0.7, 0.16, 16), mat(0xffd43b, 0.6));
   base.position.y = 0.08;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), mat(0xff6b6b, 0.5));
+  const knob = new THREE.Mesh(sphere(0.3, 14, 10), mat(0xff6b6b, 0.5));
   knob.position.y = 1.56;
   const arm = new THREE.Group();
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, armRadius * 2, 8), mat(0xffffff, 0.5));
+  const bar = new THREE.Mesh(cylinder(0.09, 0.09, armRadius * 2, 8), mat(0xffffff, 0.5));
   bar.rotation.z = Math.PI / 2;
   arm.add(bar);
   arm.position.y = 0.72;

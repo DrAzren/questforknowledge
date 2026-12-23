@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cylinder, leafy } from '../../env/shapes';
 import { spokenAdditionQuestion, type ChoiceQuestion } from '../../edu/questions';
 import { discCollider, type Collider } from '../../engine/Physics';
 import {
@@ -160,13 +161,13 @@ export class NumberRiverStage extends JungleStage {
 
   private decorTree(rand: () => number, x: number, z: number): void {
     const t = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 4.6, 9), mat(0x7a5230));
+    const trunk = new THREE.Mesh(cylinder(0.3, 0.42, 4.6, 9), mat(0x7a5230));
     trunk.position.y = 2.3;
     t.add(trunk);
     for (let i = 0; i < 4; i++) {
       const leaf = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(1.5 + rand() * 0.8, 1),
-        mat([0x2f9e44, 0x37b24d, 0x2b8a3e][i % 3], 0.9, { flatShading: true }),
+        leafy(1.5 + rand() * 0.8),
+        mat([0x2f9e44, 0x37b24d, 0x2b8a3e][i % 3], 0.9),
       );
       leaf.position.set((rand() - 0.5) * 2, 4.4 + rand() * 1.4, (rand() - 0.5) * 2);
       t.add(leaf);

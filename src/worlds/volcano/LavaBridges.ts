@@ -70,7 +70,7 @@ export class LavaBridgesStage extends VolcanoStage {
     const boulder = makeBoulder(0.8);
     boulder.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: ROCK_DARK, roughness: 1, flatShading: true });
+      if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ color: ROCK_DARK, roughness: 1 });
     });
     this.pusher(boulder, discCollider(0, -52.4, 0.74, 1.48, 0, 'boulder'), 0.8,
       (t) => [Math.sin((t / 7) * Math.PI * 2) * 5.2, 1.48, -52.4], -0.68);

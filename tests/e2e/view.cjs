@@ -28,6 +28,23 @@ const check = (name, ok, extra = '') => { results.push({ name, ok: !!ok, extra }
         // Open every door and gate, so the scan covers the far side of each.
         for (const r of (stage.rounds || stage.stations || [])) if (r.gate && r.gate.open) r.gate.open();
         b.step(140);
+        // Parts that would draw black or broken: painted per vertex with no paint left, missing or empty normals, bad numbers.
+        const broken = [];
+        let meshes = 0;
+        for (const root of [stage.group, g.affan.root]) root.traverse((o) => {
+          if (!o.isMesh) return;
+          meshes++;
+          const at = o.geometry.attributes;
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          let why = '';
+          if (mats.some((m) => m.vertexColors) && !at.color) why = 'no colours';
+          if (mats.some((m) => m.isMeshStandardMaterial) && !at.normal) why = 'no normals';
+          for (const k of ['position', 'normal', 'color']) if (at[k] && !at[k].isInterleavedBufferAttribute && at[k].array.some((v) => !Number.isFinite(v))) why = `bad ${k}`;
+          if (!why && at.normal && mats.some((m) => m.isMeshStandardMaterial)) {
+            for (let i = 0; i < at.normal.count; i++) if (Math.hypot(at.normal.getX(i), at.normal.getY(i), at.normal.getZ(i)) < 1e-6) { why = 'empty normals'; break; }
+          }
+          if (why) broken.push(`${o.name || o.geometry.type}: ${why}`);
+        });
         // Where Affan could stand at (x, z): on the floor, or on top of anything low enough to hop onto.
         // Null over a pit, and null inside a wall or anything too tall to climb.
         const standAt = (x, z) => {
@@ -60,9 +77,10 @@ const check = (name, ok, extra = '') => { results.push({ name, ok: !!ok, extra }
             if (lines.includes('head') || (lines.includes('waist') && lines.includes('ahead'))) blockedAt.push({ x, z: +z.toFixed(1), lines: hits.map((h) => h.line).join('+'), what: hits[0].what, at: hits[0].at.map((v) => +v.toFixed(1)) });
           }
         }
-        return { id: g.debugState().stage, places, blocked: blockedAt.length, sample: blockedAt.slice(0, 4), all: blockedAt, zs: [...new Set(blockedAt.map((p) => Math.round(p.z)))].slice(0, 30) };
+        return { meshes, broken, id: g.debugState().stage, places, blocked: blockedAt.length, sample: blockedAt.slice(0, 4), all: blockedAt, zs: [...new Set(blockedAt.map((p) => Math.round(p.z)))].slice(0, 30) };
       }, [w, st, ENDS]);
       total += r.blocked;
+      check(`${r.id}: all ${r.meshes} parts are painted and shaded properly`, r.broken.length === 0, r.broken.length ? `${r.broken.length} broken, e.g. ${[...new Set(r.broken)].slice(0, 5).join(' ; ')}` : '');
       if (process.env.VIEW_DETAIL && r.blocked) console.log(r.all.map((p) => `    x=${p.x} z=${p.z} ${p.lines} ${p.what} at ${p.at.join(',')}`).join('\n'));
       check(`${r.id}: clear view of Affan at all ${r.places} places along the path`, r.blocked === 0, r.blocked ? `${r.blocked} blocked, around z=${r.zs.join(',')} e.g. ${JSON.stringify(r.sample[0])}` : '');
     }

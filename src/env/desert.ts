@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { labelDecal, mat, mergeInto, shadow, starGeometry, type Updatable } from './builders';
+import { box, cone, cylinder, leafy, sphere } from './shapes';
+import { bakeColours, labelDecal, mat, mergeInto, shadow, starGeometry, type Updatable } from './builders';
 
 /** Scenery and props for the desert world. */
 
@@ -61,7 +62,7 @@ export function makeFlatShape(shape: FlatShape, color: number, size: number): TH
 /** A round sandstone plate on the floor with a big shape painted on it. */
 export function makePressurePlate(shape: FlatShape, color: number, radius = 1.25): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.06, 0.12, 28), mat(SANDSTONE, 0.95));
+  const base = new THREE.Mesh(cylinder(radius, radius * 1.06, 0.12, 28), mat(SANDSTONE, 0.95));
   base.position.y = 0.06;
   base.receiveShadow = true;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.97, 0.06, 8, 32), mat(SANDSTONE_DARK, 0.95));
@@ -99,7 +100,7 @@ export function makeCactus(rand: () => number, scale = 1): THREE.Group {
     up.position.set(side * 0.68 * scale, y + 0.42 * scale, 0);
     g.add(out, up);
   }
-  const flower = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13 * scale, 0), mat(0xff6b9d, 0.6));
+  const flower = new THREE.Mesh(leafy(0.13 * scale), mat(0xff6b9d, 0.6));
   flower.position.y = h + 0.42 * scale;
   g.add(flower);
   g.rotation.y = rand() * 6;
@@ -108,14 +109,14 @@ export function makeCactus(rand: () => number, scale = 1): THREE.Group {
 
 /** A soft sand dune: a squashed dome sitting on the ground. */
 export function makeDune(w: number, h: number, d: number, color = SAND): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(color, 1));
+  const m = new THREE.Mesh(sphere(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(color, 1));
   m.scale.set(w / 2, h, d / 2);
   m.receiveShadow = true;
   return m;
 }
 
 export function makePyramid(size: number, color = SANDSTONE): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.ConeGeometry(size * 0.72, size, 4), mat(color, 1, { flatShading: true }));
+  const m = new THREE.Mesh(cone(size * 0.72, size, 4), mat(color, 1));
   m.rotation.y = Math.PI / 4;
   m.position.y = size / 2;
   return m;
@@ -124,11 +125,11 @@ export function makePyramid(size: number, color = SANDSTONE): THREE.Mesh {
 /** A weathered sandstone column, optionally broken off short. */
 export function makeColumn(height: number, radius = 0.42): THREE.Group {
   const g = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.9, radius, height, 12), mat(SANDSTONE, 0.95));
+  const shaft = new THREE.Mesh(cylinder(radius * 0.9, radius, height, 12), mat(SANDSTONE, 0.95));
   shaft.position.y = height / 2;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.6, 0.3, radius * 2.6), mat(SANDSTONE_DARK, 0.95));
+  const base = new THREE.Mesh(box(radius * 2.6, 0.3, radius * 2.6), mat(SANDSTONE_DARK, 0.95));
   base.position.y = 0.15;
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(radius * 2.4, 0.26, radius * 2.4), mat(SANDSTONE_DARK, 0.95));
+  const cap = new THREE.Mesh(box(radius * 2.4, 0.26, radius * 2.4), mat(SANDSTONE_DARK, 0.95));
   cap.position.y = height + 0.1;
   g.add(shaft, base, cap);
   return shadow(g);
@@ -146,7 +147,7 @@ export function makeRuinWall(rand: () => number, length: number, height: number)
       // Crumble the top edge unevenly.
       if (r > rows * 0.5 && rand() < (r / rows) * 0.75) continue;
       const block = new THREE.Mesh(
-        new THREE.BoxGeometry(bw * 0.96, bh * 0.94, 0.7),
+        box(bw * 0.96, bh * 0.94, 0.7),
         mat(rand() < 0.5 ? SANDSTONE : SANDSTONE_DARK, 0.95),
       );
       block.position.set((c - cols / 2 + 0.5) * bw + (r % 2 ? bw * 0.25 : 0), r * bh + bh / 2, 0);
@@ -161,16 +162,16 @@ export function makeCamel(): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
   const fur = mat(0xd9a45b, 0.9);
   const furDark = mat(0xb9853f, 0.9);
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), fur);
+  const body = new THREE.Mesh(sphere(0.62, 18, 14), fur);
   body.scale.set(0.85, 0.78, 1.4);
   body.position.y = 1.28;
   g.add(body);
-  const hump = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), fur);
+  const hump = new THREE.Mesh(sphere(0.42, 14, 12), fur);
   hump.scale.set(0.8, 1.0, 0.9);
   hump.position.set(0, 1.84, -0.08);
   g.add(hump);
   // A colourful saddle blanket.
-  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.62, 16, 1, true, -Math.PI / 2.4, Math.PI / 1.2), mat(0xe03131, 0.8, { side: THREE.DoubleSide }));
+  const blanket = new THREE.Mesh(cylinder(0.56, 0.56, 0.62, 16, 1, true, -Math.PI / 2.4, Math.PI / 1.2), mat(0xe03131, 0.8, { side: THREE.DoubleSide }));
   blanket.rotation.x = Math.PI / 2;
   blanket.rotation.z = Math.PI / 2;
   blanket.scale.set(1, 1, 0.96);
@@ -184,13 +185,13 @@ export function makeCamel(): Updatable {
     g.add(t);
   }
   for (const [x, z] of [[-0.3, 0.55], [0.3, 0.55], [-0.3, -0.55], [0.3, -0.55]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.95, 8), fur);
+    const leg = new THREE.Mesh(cylinder(0.1, 0.085, 0.95, 8), fur);
     leg.position.set(x, 0.52, z);
-    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), furDark);
+    const hoof = new THREE.Mesh(cylinder(0.11, 0.13, 0.12, 8), furDark);
     hoof.position.set(x, 0.06, z);
     g.add(leg, hoof);
   }
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5), furDark);
+  const tail = new THREE.Mesh(cylinder(0.03, 0.03, 0.5, 5), furDark);
   tail.position.set(0, 1.2, -0.92);
   tail.rotation.x = 0.4;
   g.add(tail);
@@ -203,32 +204,32 @@ export function makeCamel(): Updatable {
   neck.add(neckMesh);
   const head = new THREE.Group();
   head.position.set(0, 0.92, 0.3);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 12), fur);
+  const skull = new THREE.Mesh(sphere(0.25, 14, 12), fur);
   skull.scale.set(0.9, 0.9, 1.1);
   head.add(skull);
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), mat(0xe8bf80, 0.9));
+  const snout = new THREE.Mesh(sphere(0.19, 12, 10), mat(0xe8bf80, 0.9));
   snout.scale.set(0.95, 0.8, 1.15);
   snout.position.set(0, -0.07, 0.26);
   head.add(snout);
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat(0xe8bf80, 0.9));
+  const jaw = new THREE.Mesh(sphere(0.13, 10, 8), mat(0xe8bf80, 0.9));
   jaw.scale.set(1, 0.5, 1.2);
   jaw.position.set(0, -0.2, 0.26);
   head.add(jaw);
   const ears: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 6), furDark);
+    const ear = new THREE.Mesh(cone(0.07, 0.18, 6), furDark);
     ear.position.set(s * 0.18, 0.22, -0.05);
     ear.rotation.z = s * -0.5;
     head.add(ear);
     ears.push(ear);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mat(0xffffff, 0.3));
+    const eye = new THREE.Mesh(sphere(0.055, 10, 8), mat(0xffffff, 0.3));
     eye.position.set(s * 0.17, 0.07, 0.17);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), mat(0x1a1a1a, 0.3));
+    const pupil = new THREE.Mesh(sphere(0.032, 8, 8), mat(0x1a1a1a, 0.3));
     pupil.position.set(s * 0.19, 0.07, 0.21);
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), fur);
+    const lid = new THREE.Mesh(sphere(0.06, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), fur);
     lid.position.set(s * 0.17, 0.08, 0.17);
     head.add(eye, pupil, lid);
-    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), furDark);
+    const nostril = new THREE.Mesh(sphere(0.022, 6, 6), furDark);
     nostril.position.set(s * 0.06, -0.03, 0.47);
     head.add(nostril);
   }
@@ -253,10 +254,10 @@ export function makeCamel(): Updatable {
 /** A big round rock with a sleepy face: it only ever nudges Affan aside. */
 export function makeBoulder(radius: number): THREE.Group {
   const g = new THREE.Group();
-  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 2), mat(0xb9966b, 1, { flatShading: true }));
+  const rock = new THREE.Mesh(leafy(radius), mat(0xb9966b, 1));
   g.add(rock);
   for (let i = 0; i < 6; i++) {
-    const spot = new THREE.Mesh(new THREE.IcosahedronGeometry(radius * 0.22, 0), mat(0x9c7b52, 1, { flatShading: true }));
+    const spot = new THREE.Mesh(leafy(radius * 0.22), mat(0x9c7b52, 1));
     const a = i * 1.9;
     const b = i * 1.1;
     spot.position.set(Math.cos(a) * Math.sin(b) * radius * 0.9, Math.cos(b) * radius * 0.9, Math.sin(a) * Math.sin(b) * radius * 0.9);
@@ -298,14 +299,17 @@ export function makeCarpet(color: number, width = 2.8, depth = 2.2): Updatable {
   slab.castShadow = true;
   slab.receiveShadow = true;
   g.add(slab);
+  const fringe = new THREE.Group();
   for (const s of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
-      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.24, 5), mat(0xffe08a, 0.8));
+      const tassel = new THREE.Mesh(cylinder(0.03, 0.045, 0.24, 5), mat(0xffe08a, 0.8));
       tassel.position.set(s * (width / 2 + 0.1), -0.08, (i / 6 - 0.5) * depth * 0.9);
       tassel.rotation.z = s * -1.2;
-      g.add(tassel);
+      fringe.add(tassel);
     }
   }
+  bakeColours(fringe);
+  g.add(fringe);
   g.userData.top = top;
   // A gentle ripple along the carpet, as if it floats on air.
   const pos = slab.geometry.attributes.position;
@@ -323,9 +327,9 @@ export function makeCarpet(color: number, width = 2.8, depth = 2.2): Updatable {
 /** A sandstone drum to jump on, with a big number on top. */
 export function makeDrum(radius: number, height: number, label: string): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.05, height, 20), mat(SANDSTONE, 0.95));
+  const body = new THREE.Mesh(cylinder(radius, radius * 1.05, height, 20), mat(SANDSTONE, 0.95));
   body.position.y = -height / 2;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.03, radius * 1.03, 0.14, 20), mat(0x2f8fe8, 0.7));
+  const band = new THREE.Mesh(cylinder(radius * 1.03, radius * 1.03, 0.14, 20), mat(0x2f8fe8, 0.7));
   band.position.y = -0.2;
   const face = new THREE.Mesh(
     new THREE.CircleGeometry(radius * 0.86, 28),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyLight } from '../env/shapes';
 import { Affan, type Emote } from '../character/Affan';
 import { ENCOURAGE_LINES, PRAISE_LINES, pick, type ChoiceQuestion } from '../edu/questions';
 import { makeSky, Sparkles } from '../env/builders';
@@ -9,6 +10,10 @@ import { AudioManager } from './Audio';
 import { Input } from './Input';
 import { CharacterBody, PhysicsWorld } from './Physics';
 import { loadSave, storeSave, type SaveData } from './Save';
+
+/** How much light comes from the reflected sky, and how much of a theme's ambient light is kept beside it. */
+const SKY_LIGHT = 0.5;
+const HEMI_SHARE = 0.62;
 
 type Mode = 'menu' | 'intro' | 'play' | 'paused' | 'complete';
 
@@ -228,7 +233,7 @@ export class Game implements GameApi {
     this.sun.intensity = num(from.sun.intensity, to.sun.intensity);
     this.hemi.color.copy(mix(from.ambient.sky, to.ambient.sky));
     this.hemi.groundColor.copy(mix(from.ambient.ground, to.ambient.ground));
-    this.hemi.intensity = num(from.ambient.intensity, to.ambient.intensity);
+    this.hemi.intensity = num(from.ambient.intensity, to.ambient.intensity) * HEMI_SHARE;
   }
 
   private applyTheme(theme: WorldTheme): void {
@@ -243,7 +248,10 @@ export class Game implements GameApi {
     this.sun.intensity = theme.sun.intensity;
     this.hemi.color.setHex(theme.ambient.sky);
     this.hemi.groundColor.setHex(theme.ambient.ground);
-    this.hemi.intensity = theme.ambient.intensity;
+    // Part of the sky's light arrives as soft reflections, so rounded things look round.
+    this.scene.environment = skyLight(this.renderer, theme.sky, theme.ambient.ground);
+    this.scene.environmentIntensity = SKY_LIGHT;
+    this.hemi.intensity = theme.ambient.intensity * HEMI_SHARE;
   }
 
   private buildStage(worldIndex: number, stageIndex: number): void {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cylinder } from '../../env/shapes';
 import {
   makeBird, makeBush, makeButterflies, makeFlowers, makeGrassTufts, makePalm, makeRock, makeTree, makeVine, mergeInto,
   type Updatable,
@@ -104,7 +105,7 @@ export abstract class JungleStage extends StageBase {
   /** A friendly bird sitting on a little post. */
   protected birdPost(x: number, z: number, y = 0, color?: number): Updatable {
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.13, 1.6, 8),
+      cylinder(0.1, 0.13, 1.6, 8),
       new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.9 }),
     );
     post.position.set(x, y + 0.8, z);

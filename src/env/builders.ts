@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box, cone, cushion, cylinder, leafy, pebble, sphere } from './shapes';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -48,7 +49,9 @@ export function mergeInto(root: THREE.Object3D, keep: THREE.Object3D[] = [], cas
       let g = m.geometry.clone();
       if (g.index) g = g.toNonIndexed();
       for (const name of Object.keys(g.attributes)) {
-        if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+        // Baked parts carry their colour per vertex: without it they would render black.
+        const colour = name === 'color' && (m.material as THREE.MeshStandardMaterial).vertexColors;
+        if (name !== 'position' && name !== 'normal' && name !== 'uv' && !colour) g.deleteAttribute(name);
       }
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
       const list = buckets.get(m.material) ?? [];
@@ -74,9 +77,10 @@ export function mergeInto(root: THREE.Object3D, keep: THREE.Object3D[] = [], cas
 /**
  * Fuse every plain-coloured part under `root` into a single mesh by painting
  * each part's colour onto its vertices: one draw call instead of one per
- * colour. Textured, glowing and see-through parts are left as they are.
+ * colour. Textured, glowing and see-through parts, and anything in `keep`
+ * (parts that move on their own), are left as they are.
  */
-export function bakeColours(root: THREE.Object3D): void {
+export function bakeColours(root: THREE.Object3D, keep: THREE.Object3D[] = []): void {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const geos: THREE.BufferGeometry[] = [];
@@ -84,25 +88,39 @@ export function bakeColours(root: THREE.Object3D): void {
   let flat = false;
   let cast = false;
   let rough = 0;
-  root.traverse((o) => {
+  const visit = (o: THREE.Object3D): void => {
+    if (keep.includes(o)) return;
+    take(o);
+    o.children.forEach(visit);
+  };
+  const take = (o: THREE.Object3D): void => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return;
     const material = m.material as THREE.MeshStandardMaterial;
     if (!material.isMeshStandardMaterial || material.map || material.transparent || material.emissive.getHex() !== 0) return;
     let g = m.geometry.clone();
     if (g.index) g = g.toNonIndexed();
+    const painted = g.attributes.color as THREE.BufferAttribute | undefined;
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
     const n = g.attributes.position.count;
     const colours = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) colours.set([material.color.r, material.color.g, material.color.b], i * 3);
+    const own = material.vertexColors ? painted : undefined;
+    for (let i = 0; i < n; i++) {
+      colours.set([
+        material.color.r * (own ? own.getX(i) : 1),
+        material.color.g * (own ? own.getY(i) : 1),
+        material.color.b * (own ? own.getZ(i) : 1),
+      ], i * 3);
+    }
     g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     geos.push(g);
     done.push(m);
     flat = flat || material.flatShading;
     cast = cast || m.castShadow;
     rough += material.roughness;
-  });
+  };
+  root.children.slice().forEach(visit);
   if (geos.length < 2) return;
   const merged = mergeGeometries(geos, false);
   geos.forEach((g) => g.dispose());
@@ -297,7 +315,7 @@ export function makeWaterfall(width: number, height: number): Updatable {
   const puffs: THREE.Mesh[] = [];
   const puffMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
   for (let i = 0; i < 7; i++) {
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), puffMat);
+    const p = new THREE.Mesh(sphere(0.5, 10, 8), puffMat);
     p.position.set((i / 6 - 0.5) * width * 0.9, 0.2, 0.3);
     g.add(p);
     puffs.push(p);
@@ -320,12 +338,12 @@ const LEAF = [0x2f9e44, 0x37b24d, 0x40c057, 0x2b8a3e, 0x51cf66];
 export function makeTree(rand: () => number, scale = 1): THREE.Group {
   const g = new THREE.Group();
   const h = (3.2 + rand() * 1.8) * scale;
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.36 * scale, h, 9), mat(0x7a5230));
+  const trunk = new THREE.Mesh(cylinder(0.22 * scale, 0.36 * scale, h, 9), mat(0x7a5230));
   trunk.position.y = h / 2;
   g.add(trunk);
   // Buttress roots.
   for (let i = 0; i < 4; i++) {
-    const root = new THREE.Mesh(new THREE.ConeGeometry(0.2 * scale, 0.8 * scale, 6), mat(0x6f4a2b));
+    const root = new THREE.Mesh(new THREE.CapsuleGeometry(0.13 * scale, 0.6 * scale, 2, 7), mat(0x6f4a2b));
     const a = (i / 4) * Math.PI * 2 + rand();
     root.position.set(Math.cos(a) * 0.32 * scale, 0.3 * scale, Math.sin(a) * 0.32 * scale);
     root.rotation.z = Math.cos(a) * -0.5;
@@ -335,7 +353,7 @@ export function makeTree(rand: () => number, scale = 1): THREE.Group {
   const blobs = 5 + Math.floor(rand() * 3);
   for (let i = 0; i < blobs; i++) {
     const r = (1.1 + rand() * 0.8) * scale;
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9, { flatShading: true }));
+    const leaf = new THREE.Mesh(leafy(r), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9));
     const a = rand() * Math.PI * 2;
     const d = rand() * 1.2 * scale;
     leaf.position.set(Math.cos(a) * d, h + (rand() - 0.2) * 1.2 * scale, Math.sin(a) * d);
@@ -352,7 +370,7 @@ export function makePalm(rand: () => number, scale = 1): THREE.Group {
   const segs = 7;
   let x = 0;
   for (let i = 0; i < segs; i++) {
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * scale, 0.2 * scale, h / segs + 0.05, 8), mat(i % 2 ? 0x9a7446 : 0x8a6539));
+    const seg = new THREE.Mesh(cylinder(0.17 * scale, 0.2 * scale, h / segs + 0.05, 8), mat(i % 2 ? 0x9a7446 : 0x8a6539));
     const t = (i + 0.5) / segs;
     x = bend * t * t * 1.6;
     seg.position.set(x, t * h, 0);
@@ -360,18 +378,26 @@ export function makePalm(rand: () => number, scale = 1): THREE.Group {
     g.add(seg);
   }
   const topX = bend * 1.6;
-  const frondGeo = new THREE.SphereGeometry(1, 8, 6);
+  // A frond: broad near the stem, tapering to a drooping tip, creased along the middle.
+  const frondGeo = new THREE.SphereGeometry(1, 14, 8);
+  const fp = frondGeo.attributes.position;
+  for (let i = 0; i < fp.count; i++) {
+    const u = (fp.getX(i) + 1) / 2;
+    const z = fp.getZ(i) * (1.12 - 0.75 * u * u);
+    fp.setXYZ(i, fp.getX(i), fp.getY(i) - u * u * 3.2 - Math.abs(z) * 1.1 + 0.6, z);
+  }
+  frondGeo.computeVertexNormals();
   for (let i = 0; i < 8; i++) {
-    const f = new THREE.Mesh(frondGeo, mat(i % 2 ? 0x37b24d : 0x2f9e44, 0.9, { flatShading: true }));
+    const f = new THREE.Mesh(frondGeo, mat(i % 2 ? 0x37b24d : 0x2f9e44, 0.9));
     const a = (i / 8) * Math.PI * 2;
     f.scale.set(1.5 * scale, 0.09 * scale, 0.42 * scale);
     f.position.set(topX + Math.cos(a) * 1.15 * scale, h - 0.18 * scale, Math.sin(a) * 1.15 * scale);
     f.rotation.y = -a;
-    f.rotation.z = -0.42;
+    f.rotation.z = -0.3;
     g.add(f);
   }
   for (let i = 0; i < 3; i++) {
-    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.17 * scale, 8, 8), mat(0x6b4423));
+    const nut = new THREE.Mesh(sphere(0.17 * scale, 8, 8), mat(0x6b4423));
     const a = i * 2.1;
     nut.position.set(topX + Math.cos(a) * 0.22, h - 0.3 * scale, Math.sin(a) * 0.22);
     g.add(nut);
@@ -384,7 +410,7 @@ export function makeBush(rand: () => number, scale = 1): THREE.Group {
   const n = 3 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
     const r = (0.45 + rand() * 0.35) * scale;
-    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9, { flatShading: true }));
+    const b = new THREE.Mesh(leafy(r), mat(LEAF[Math.floor(rand() * LEAF.length)], 0.9));
     b.position.set((rand() - 0.5) * 0.9 * scale, r * 0.7, (rand() - 0.5) * 0.9 * scale);
     g.add(b);
   }
@@ -392,8 +418,8 @@ export function makeBush(rand: () => number, scale = 1): THREE.Group {
 }
 
 export function makeRock(rand: () => number, scale = 1, color = 0x8d9296): THREE.Mesh {
-  const geo = new THREE.DodecahedronGeometry(0.6 * scale, 0);
-  const m = new THREE.Mesh(geo, mat(color, 0.95, { flatShading: true }));
+  const geo = pebble(0.6 * scale);
+  const m = new THREE.Mesh(geo, mat(color, 0.95));
   m.scale.set(1 + rand() * 0.5, 0.6 + rand() * 0.4, 1 + rand() * 0.5);
   m.rotation.set(rand(), rand() * 6, rand());
   return shadow(m);
@@ -403,8 +429,8 @@ export function makeRock(rand: () => number, scale = 1, color = 0x8d9296): THREE
 export function makeFlowers(positions: number[][], rand: () => number): THREE.Group {
   const g = new THREE.Group();
   const colors = [0xff6b9d, 0xffd43b, 0xff8787, 0xb197fc, 0xffffff, 0xff922b];
-  const stemGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.22, 5);
-  const headGeo = new THREE.IcosahedronGeometry(0.08, 0);
+  const stemGeo = new THREE.CylinderGeometry(0.013, 0.017, 0.22, 6, 1, true);
+  const headGeo = leafy(0.08);
   const stems = new THREE.InstancedMesh(stemGeo, mat(0x2f9e44), positions.length);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), positions.length);
   const m4 = new THREE.Matrix4();
@@ -424,7 +450,7 @@ export function makeFlowers(positions: number[][], rand: () => number): THREE.Gr
 
 /** Tufts of grass in one draw call. */
 export function makeGrassTufts(positions: number[][], rand: () => number): THREE.InstancedMesh {
-  const geo = new THREE.ConeGeometry(0.06, 0.26, 4);
+  const geo = new THREE.ConeGeometry(0.05, 0.26, 7, 1, true);
   const mesh = new THREE.InstancedMesh(geo, mat(0x4cbf5a, 0.9), positions.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -446,11 +472,11 @@ export function makeGrassTufts(positions: number[][], rand: () => number): THREE
 
 export function makeVine(length: number, rand: () => number): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, length, 5), mat(0x3f7d3a));
+  const rope = new THREE.Mesh(cylinder(0.035, 0.035, length, 5), mat(0x3f7d3a));
   rope.position.y = -length / 2;
   g.add(rope);
   for (let i = 0; i < Math.floor(length * 2); i++) {
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), mat(0x51cf66, 0.9, { flatShading: true }));
+    const leaf = new THREE.Mesh(sphere(0.11, 6, 5), mat(0x51cf66, 0.9));
     leaf.scale.set(1, 0.3, 0.6);
     leaf.position.set((rand() - 0.5) * 0.2, -rand() * length, (rand() - 0.5) * 0.2);
     leaf.rotation.y = rand() * 6;
@@ -470,8 +496,15 @@ export function makeVine(length: number, rand: () => number): Updatable {
 export function makeButterflies(count: number, area: THREE.Box3, rand: () => number): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
   const colors = [0xffd43b, 0xff6b9d, 0x74c0fc, 0xffa94d, 0xda77f2];
-  const wingGeo = new THREE.CircleGeometry(0.12, 8);
-  wingGeo.translate(0.11, 0, 0);
+  // A big rounded upper wing flowing into a smaller lower one.
+  const wing = new THREE.Shape();
+  wing.moveTo(0, 0.03);
+  wing.bezierCurveTo(0.05, 0.17, 0.2, 0.21, 0.23, 0.13);
+  wing.bezierCurveTo(0.25, 0.06, 0.2, 0.01, 0.13, 0);
+  wing.bezierCurveTo(0.2, -0.02, 0.19, -0.13, 0.11, -0.13);
+  wing.bezierCurveTo(0.05, -0.13, 0.02, -0.07, 0, -0.03);
+  wing.closePath();
+  const wingGeo = new THREE.ShapeGeometry(wing, 5);
   const flies: { o: THREE.Group; l: THREE.Mesh; r: THREE.Mesh; c: THREE.Vector3; ph: number; rad: number; sp: number }[] = [];
   const size = new THREE.Vector3();
   area.getSize(size);
@@ -520,7 +553,7 @@ export function makeCrocodile(): Updatable {
   g.add(under);
   const head = new THREE.Group();
   head.position.z = 1.0;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), green);
+  const skull = new THREE.Mesh(sphere(0.4, 14, 10), green);
   skull.scale.set(1.05, 0.62, 1.0);
   head.add(skull);
   const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.6, 5, 12), green);
@@ -536,45 +569,45 @@ export function makeCrocodile(): Updatable {
   // A row of rounded, harmless teeth for a goofy grin.
   for (let i = 0; i < 5; i++) {
     for (const s of [-1, 1]) {
-      const tooth = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), mat(0xffffff, 0.4));
+      const tooth = new THREE.Mesh(sphere(0.04, 6, 6), mat(0xffffff, 0.4));
       tooth.position.set(s * 0.22, -0.09, 0.3 + i * 0.14);
       head.add(tooth);
     }
   }
   for (const s of [-1, 1]) {
-    const bump = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), green);
+    const bump = new THREE.Mesh(sphere(0.14, 10, 8), green);
     bump.position.set(s * 0.2, 0.22, 0.05);
     head.add(bump);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), mat(0xffffff, 0.3));
+    const eye = new THREE.Mesh(sphere(0.1, 10, 8), mat(0xffffff, 0.3));
     eye.position.set(s * 0.2, 0.27, 0.12);
     head.add(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat(0x1a1a1a, 0.3));
+    const pupil = new THREE.Mesh(sphere(0.05, 8, 8), mat(0x1a1a1a, 0.3));
     pupil.position.set(s * 0.2, 0.28, 0.2);
     head.add(pupil);
-    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), mat(0x2c5e22));
+    const nostril = new THREE.Mesh(sphere(0.035, 6, 6), mat(0x2c5e22));
     nostril.position.set(s * 0.09, 0.07, 1.02);
     head.add(nostril);
   }
   g.add(head);
   const tail: THREE.Mesh[] = [];
   for (let i = 0; i < 5; i++) {
-    const seg = new THREE.Mesh(new THREE.SphereGeometry(0.32 - i * 0.05, 10, 8), green);
+    const seg = new THREE.Mesh(sphere(0.32 - i * 0.05, 10, 8), green);
     seg.scale.set(1, 0.6, 1.3);
     seg.position.z = -0.95 - i * 0.36;
     g.add(seg);
     tail.push(seg);
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 5), mat(0x3b7d2f));
+    const spike = new THREE.Mesh(cone(0.07, 0.16, 5), mat(0x3b7d2f));
     spike.position.set(0, 0.2 - i * 0.03, -0.95 - i * 0.36);
     g.add(spike);
   }
   for (let i = 0; i < 4; i++) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 5), mat(0x3b7d2f));
+    const spike = new THREE.Mesh(cone(0.08, 0.16, 5), mat(0x3b7d2f));
     spike.position.set(0, 0.27, -0.55 + i * 0.36);
     g.add(spike);
   }
   // Tail segments, head and jaw animate; everything else collapses into a few meshes.
-  mergeInto(head, [jaw], false);
-  mergeInto(g, [head, ...tail], false);
+  bakeColours(head, [jaw]);
+  bakeColours(g, [head, ...tail]);
   const off = Math.random() * 6;
   g.userData.update = (_dt, time) => {
     tail.forEach((seg, i) => {
@@ -589,35 +622,35 @@ export function makeCrocodile(): Updatable {
 /** A plump jungle bird (toucan-like) that bobs on its perch. */
 export function makeBird(color = 0xffc93c): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), mat(0x22262e, 0.7));
+  const body = new THREE.Mesh(sphere(0.26, 14, 12), mat(0x22262e, 0.7));
   body.scale.set(1, 1.15, 1);
   g.add(body);
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat(0xffffff, 0.7));
+  const chest = new THREE.Mesh(sphere(0.2, 12, 10), mat(0xffffff, 0.7));
   chest.position.set(0, -0.02, 0.11);
   g.add(chest);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), mat(0x22262e, 0.7));
+  const head = new THREE.Mesh(sphere(0.19, 12, 10), mat(0x22262e, 0.7));
   head.position.set(0, 0.3, 0.06);
   g.add(head);
   const beak = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.26, 4, 10), mat(color, 0.5));
   beak.rotation.x = Math.PI / 2 + 0.15;
   beak.position.set(0, 0.27, 0.3);
   g.add(beak);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.076, 8, 8), mat(0xff6b35, 0.5));
+  const tip = new THREE.Mesh(sphere(0.076, 8, 8), mat(0xff6b35, 0.5));
   tip.position.set(0, 0.24, 0.45);
   g.add(tip);
   for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), mat(0xffffff, 0.3));
+    const eye = new THREE.Mesh(sphere(0.04, 8, 8), mat(0xffffff, 0.3));
     eye.position.set(s * 0.1, 0.35, 0.19);
     g.add(eye);
-    const p = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), mat(0x000000, 0.3));
+    const p = new THREE.Mesh(sphere(0.02, 6, 6), mat(0x000000, 0.3));
     p.position.set(s * 0.105, 0.35, 0.225);
     g.add(p);
-    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mat(0x2f3540, 0.7));
+    const wing = new THREE.Mesh(sphere(0.18, 10, 8), mat(0x2f3540, 0.7));
     wing.scale.set(0.35, 1, 0.8);
     wing.position.set(s * 0.24, 0, -0.02);
     g.add(wing);
   }
-  mergeInto(g, [head]);
+  bakeColours(g, [head]);
   head.castShadow = true;
   const off = Math.random() * 6;
   const baseY = { v: Number.NaN };
@@ -631,40 +664,59 @@ export function makeBird(color = 0xffc93c): Updatable {
 
 // ---- Gameplay props ---------------------------------------------------------------
 
+let coinMesh: { geo: THREE.BufferGeometry; material: THREE.Material } | null = null;
+
+/** A chunky gold coin with a raised star on both faces, in a single mesh. */
 export function makeCoin(): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
-  const coin = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.26, 0.26, 0.07, 20),
-    new THREE.MeshStandardMaterial({ color: 0xffc928, roughness: 0.3, metalness: 0.6, emissive: 0x7a4b00, emissiveIntensity: 0.35 }),
-  );
-  coin.rotation.x = Math.PI / 2;
-  g.add(coin);
-  const inner = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.17, 0.17, 0.085, 5),
-    new THREE.MeshStandardMaterial({ color: 0xffe066, roughness: 0.3, metalness: 0.5, emissive: 0x7a4b00, emissiveIntensity: 0.3 }),
-  );
-  inner.rotation.x = Math.PI / 2;
-  g.add(inner);
+  if (!coinMesh) {
+    const paint = (geo: THREE.BufferGeometry, color: number): THREE.BufferGeometry => {
+      const flat = geo.index ? geo.toNonIndexed() : geo;
+      flat.deleteAttribute('uv');
+      const c = new THREE.Color(color);
+      const a = new Float32Array(flat.attributes.position.count * 3);
+      for (let i = 0; i < a.length; i += 3) a.set([c.r, c.g, c.b], i);
+      flat.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      return flat;
+    };
+    const disc = cylinder(0.27, 0.27, 0.07).rotateX(Math.PI / 2);
+    const rim = new THREE.TorusGeometry(0.238, 0.03, 6, 22);
+    coinMesh = {
+      geo: mergeGeometries([paint(disc, 0xffbe1a), paint(rim, 0xffd24a), paint(starGeometry(0.17, 0.085, 0.085), 0xffe27a)], false)!,
+      material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.45, emissive: 0x7a4b00, emissiveIntensity: 0.4 }),
+    };
+  }
+  const coin = new THREE.Mesh(coinMesh.geo, coinMesh.material);
   coin.castShadow = true;
+  g.add(coin);
   const off = Math.random() * 6;
   g.userData.update = (_dt, time) => {
     g.rotation.y = time * 2.6 + off;
-    coin.position.y = inner.position.y = Math.sin(time * 2.4 + off) * 0.06;
+    coin.position.y = Math.sin(time * 2.4 + off) * 0.06;
   };
   return g;
 }
 
 export function starGeometry(outer = 0.42, inner = 0.19, depth = 0.14): THREE.ExtrudeGeometry {
-  const s = new THREE.Shape();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
+  // A puffy star: every point and every valley is rounded off, front and back are domed.
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 === 0 ? outer * 1.06 : inner;
     const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-    if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-  }
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+  });
+  const s = new THREE.Shape();
+  pts.forEach((p, i) => {
+    const ease = i % 2 === 0 ? 0.3 : 0.34;
+    const a = p.clone().lerp(pts[(i + 9) % 10], ease);
+    const b = p.clone().lerp(pts[(i + 1) % 10], ease);
+    if (i === 0) s.moveTo(a.x, a.y);
+    else s.lineTo(a.x, a.y);
+    s.quadraticCurveTo(p.x, p.y, b.x, b.y);
+  });
   s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
-  geo.translate(0, 0, -depth / 2);
+  const soft = Math.min(0.075, inner * 0.36);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: depth * 0.5, bevelEnabled: true, bevelSize: soft, bevelThickness: soft + depth * 0.2, bevelOffset: -soft, bevelSegments: 3, curveSegments: 3 });
+  geo.translate(0, 0, -depth * 0.25);
   return geo;
 }
 
@@ -703,9 +755,17 @@ export function makeGem(shape: GemShape, colorName: string): Updatable {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.2, metalness: 0.1, emissive: color, emissiveIntensity: 0.28 });
   let geo: THREE.BufferGeometry;
   switch (shape) {
-    case 'bulat': geo = new THREE.SphereGeometry(0.34, 20, 16); break;
-    case 'segi empat': geo = new THREE.BoxGeometry(0.56, 0.56, 0.56); break;
-    case 'segi tiga': geo = new THREE.ConeGeometry(0.4, 0.62, 3); break;
+    case 'bulat': geo = sphere(0.34, 20, 16); break;
+    case 'segi empat': geo = box(0.56, 0.56, 0.56); break;
+    case 'segi tiga': {
+      const t = new THREE.Shape();
+      t.moveTo(0, 0.4);
+      t.lineTo(0.4, -0.3);
+      t.lineTo(-0.4, -0.3);
+      t.closePath();
+      geo = cushion(t, 0.32, 0.07);
+      break;
+    }
     default: geo = starGeometry(0.42, 0.19, 0.18); break;
   }
   const g = new THREE.Group() as unknown as Updatable;
@@ -723,10 +783,10 @@ export function makeGem(shape: GemShape, colorName: string): Updatable {
 /** A mossy stepping stone, optionally with a big number/letter painted on top. */
 export function makeStone(radius: number, label?: string, tint = 0x9aa0a6): THREE.Group {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 0.88, 0.5, 18), mat(tint, 0.95));
+  const top = new THREE.Mesh(cylinder(radius, radius * 0.88, 0.5, 18), mat(tint, 0.95));
   top.position.y = -0.25;
   g.add(top);
-  const moss = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.99, radius * 1.01, 0.07, 18), mat(0x69b34c, 0.95));
+  const moss = new THREE.Mesh(cylinder(radius * 0.99, radius * 1.01, 0.07, 18), mat(0x69b34c, 0.95));
   moss.position.y = -0.02;
   g.add(moss);
   if (label) {
@@ -747,11 +807,11 @@ export function makeStone(radius: number, label?: string, tint = 0x9aa0a6): THRE
 export function makeSign(text: string, width = 2.6): THREE.Group {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.9, 8), mat(0x7a5230));
+    const post = new THREE.Mesh(cylinder(0.07, 0.08, 1.9, 8), mat(0x7a5230));
     post.position.set(s * width * 0.36, 0.95, 0);
     g.add(post);
   }
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, 1.0, 0.12), mat(0xa9744a));
+  const board = new THREE.Mesh(box(width, 1.0, 0.12), mat(0xa9744a));
   board.position.y = 1.65;
   g.add(board);
   const { tex, aspect } = labelTexture(text, { color: '#fff7d6', stroke: '#4a2c12' });
@@ -764,14 +824,14 @@ export function makeSign(text: string, width = 2.6): THREE.Group {
 
 export function makeCheckpointFlag(): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), mat(0xf1f3f5, 0.5));
+  const pole = new THREE.Mesh(cylinder(0.05, 0.05, 2.2, 8), mat(0xf1f3f5, 0.5));
   pole.position.y = 1.1;
   g.add(pole);
   const flagMat = new THREE.MeshStandardMaterial({ color: 0xadb5bd, side: THREE.DoubleSide, roughness: 0.8 });
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5, 6, 1), flagMat);
   flag.position.set(0.42, 1.85, 0);
   g.add(flag);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0xffd43b, 0.4));
+  const knob = new THREE.Mesh(sphere(0.09, 10, 8), mat(0xffd43b, 0.4));
   knob.position.y = 2.24;
   g.add(knob);
   shadow(g);
@@ -800,7 +860,7 @@ export function makeGoalArch(): Updatable {
   arch.position.y = 0.1;
   g.add(arch);
   for (const s of [-1, 1]) {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 12), mat(0xb08b4f));
+    const base = new THREE.Mesh(cylinder(0.34, 0.4, 0.3, 12), mat(0xb08b4f));
     base.position.set(s * 1.5, 0.15, 0);
     g.add(base);
   }
@@ -825,18 +885,18 @@ export function makeChest(): Updatable {
   const g = new THREE.Group() as unknown as Updatable;
   const wood = mat(0x9c5a2c, 0.8);
   const gold = new THREE.MeshStandardMaterial({ color: 0xffc928, roughness: 0.3, metalness: 0.6 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 1.0), wood);
+  const base = new THREE.Mesh(box(1.5, 0.75, 1.0), wood);
   base.position.y = 0.375;
   g.add(base);
   const lid = new THREE.Group();
   lid.position.set(0, 0.75, -0.5);
-  const lidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.5, 16, 1, false, 0, Math.PI), wood);
+  const lidMesh = new THREE.Mesh(cylinder(0.5, 0.5, 1.5, 16, 1, false, 0, Math.PI), wood);
   lidMesh.rotation.z = Math.PI / 2;
   lidMesh.rotation.y = Math.PI / 2;
   lidMesh.position.set(0, 0, 0.5);
   lid.add(lidMesh);
   for (const x of [-0.6, 0, 0.6]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 1.04), gold);
+    const band = new THREE.Mesh(box(0.1, 0.8, 1.04), gold);
     band.position.set(x, 0.375, 0);
     g.add(band);
     const lband = new THREE.Mesh(new THREE.TorusGeometry(0.51, 0.045, 6, 16, Math.PI), gold);
@@ -844,7 +904,7 @@ export function makeChest(): Updatable {
     lband.position.set(x, 0, 0.5);
     lid.add(lband);
   }
-  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.08), gold);
+  const lock = new THREE.Mesh(box(0.22, 0.26, 0.08), gold);
   lock.position.set(0, 0.62, 0.53);
   g.add(lock);
   g.add(lid);

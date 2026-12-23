@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { box } from '../../env/shapes';
 import { numberSequenceQuestion, penguinCountQuestion, spokenSubtractionQuestion } from '../../edu/questions';
 import { boxCollider, discCollider } from '../../engine/Physics';
 import { makeGoalArch, makeSign, mat, rng, shadow } from '../../env/builders';
@@ -136,11 +137,11 @@ export class PenguinLakeStage extends SnowStage {
 
   /** A low shelf of ice across the middle of the path with `count` penguins standing on it, in rows of four. */
   private shelf(z: number, count: number): Penguin[] {
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(5.0, SHELF_H, 2.4), mat(ICE, 0.25, { emissive: 0x4f9fdc, emissiveIntensity: 0.2 }));
+    const slab = new THREE.Mesh(box(5.0, SHELF_H, 2.4), mat(ICE, 0.25, { emissive: 0x4f9fdc, emissiveIntensity: 0.2 }));
     slab.position.set(0, SHELF_H / 2, z);
     slab.castShadow = true;
     slab.receiveShadow = true;
-    const top = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.08, 2.5), mat(0xf4f9ff, 0.95));
+    const top = new THREE.Mesh(box(5.1, 0.08, 2.5), mat(0xf4f9ff, 0.95));
     top.position.set(0, SHELF_H, z);
     top.receiveShadow = true;
     this.group.add(slab, top);
